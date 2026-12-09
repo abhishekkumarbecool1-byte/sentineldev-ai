@@ -23,21 +23,44 @@ SentinelDev accelerates everyday software engineering workflows by combining thr
 ```text
 src/
 ├── app/
-│   ├── api/audit/route.ts        # POST /api/audit (rate limit, Zod validation, safe GitHub fetch, Gemini call)
-│   ├── api/github-files/route.ts # POST /api/github-files (safe GitHub repo parsing & recursive file tree)
-│   ├── globals.css               # Dark slate theme tokens & reduced-motion rules
-│   ├── layout.tsx                # Root HTML document & metadata
-│   └── page.tsx                  # Skip link & semantic landing layout (<header> + <main>)
+│   ├── api/audit/route.ts         # POST /api/audit (rate limit, Zod validation, safe GitHub fetch, Gemini call)
+│   ├── api/github-files/route.ts  # POST /api/github-files (safe GitHub repo parsing, 60s TTL cache, & file tree)
+│   ├── globals.css                # Dark slate theme tokens & reduced-motion rules
+│   ├── layout.tsx                 # Root HTML document & metadata
+│   └── page.tsx                   # Skip link & semantic landing layout (<header> + <main> + <footer>)
 ├── components/
-│   ├── AuditForm.tsx             # Segmented Paste Code / GitHub Repo input panel & sample loader
-│   ├── AuditResults.tsx          # aria-live="polite" tabbed dashboard (Findings / Patched Code / Unit Tests)
-│   └── SentinelWorkbench.tsx     # Client state, GitHub file picker, & /api/audit integration
-└── lib/
-    ├── gemini.ts                 # Server-only @google/genai client with structured JSON schema & retry
-    ├── rate-limit.ts             # In-memory per-IP rate limiter (20 req/min)
-    ├── report.ts                 # Markdown audit report formatter
-    ├── sample-code.ts            # Built-in vulnerable HTML/JS sample for instant testing
-    └── schemas.ts                # Shared Zod schemas, SSRF URL validators, and strict TS types
+│   ├── AuditCodePreview.tsx       # Patched Code (Before/After toggle) & Unit Tests panels
+│   ├── AuditForm.tsx              # Source input container & drag-and-drop orchestrator
+│   ├── AuditFormControls.tsx      # Language/framework selectors & Audit Code submit bar
+│   ├── AuditFormHeader.tsx        # Mode toggle (Paste Code / GitHub Repo) & editor toolbar
+│   ├── AuditIssueList.tsx         # Security & WCAG 2.1 AA issue cards with copyable fixes
+│   ├── AuditResults.tsx           # aria-live="polite" tabbed dashboard & Markdown report export
+│   ├── AuditResultsControls.tsx   # Error banner, cycling skeleton loader, & accessible tablist
+│   ├── AuditResultsEmptyState.tsx # 3-step onboarding empty state & sample launcher
+│   ├── AuditScoreSummary.tsx      # Circular score ring, risk badge, & severity filter chips
+│   ├── CodeEditorPane.tsx         # Line-numbered monospace textarea & inline validation
+│   ├── Header.tsx                 # Brand logo, value proposition, & capability pills
+│   ├── InfoFooter.tsx             # Overview cards, supported languages, & hackathon footer
+│   ├── RepoInputPanel.tsx         # GitHub repo URL input, Fetch Files, & file selector
+│   ├── SentinelWorkbench.tsx      # Two-column workbench layout wiring form & results
+│   └── SeverityBadge.tsx          # Semantic severity icons for non-color status clarity
+├── lib/
+│   ├── api-helpers.ts             # Shared JSON body parser & HTTP 429 rate-limit response helper
+│   ├── audit-client.ts            # Client-side API callers & request payload resolvers
+│   ├── constants.ts               # Centralized limits, timeouts, cache TTLs, & UI thresholds
+│   ├── gemini-prompt.ts           # System instruction, structured JSON schema, & prompt wrapper
+│   ├── gemini.ts                  # Server-only @google/genai client with timeout & retry
+│   ├── github-api.ts              # Safe GitHub raw & recursive tree fetchers
+│   ├── github-cache.ts            # Bounded 60s TTL/LRU cache (max 50 repos)
+│   ├── github-url.ts              # SSRF-safe GitHub repo/raw URL parsers & language inference
+│   ├── rate-limit.ts              # In-memory per-IP rate limiter (20 req/min, bounded >500 keys)
+│   ├── report.ts                  # Markdown audit report formatter, downloader, & mobile scroll
+│   ├── sample-code.ts             # Built-in vulnerable HTML/JS sample for instant testing
+│   ├── schemas.ts                 # Shared Zod validation schemas
+│   ├── use-audit-results-state.ts # Hook managing results tabs, severity filters, & copy state
+│   └── use-sentinel-workbench.ts  # Hook managing workbench form/audit state & validation
+└── types/
+    └── audit.ts                   # Shared TypeScript interfaces & union types (zero `any`)
 tests/
 ├── audit-api.test.ts             # Mocked /api/audit, 429 rate-limit, retry, and Gemini timeout/error tests
 ├── github-files.test.ts          # Mocked /api/github-files repo parsing, filtering, and 404/403/429 tests

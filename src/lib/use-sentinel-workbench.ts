@@ -5,17 +5,14 @@ import {
   requestCodeAudit,
   requestGithubRepoFiles,
   resolveAuditRequestPayload,
-  scrollElementIntoViewOnMobile,
+  resolveRepoFilesRequestPayload,
 } from "@/lib/audit-client";
+import { scrollElementIntoViewOnMobile } from "@/lib/report";
 import {
   VULNERABLE_SAMPLE_CODE,
   VULNERABLE_SAMPLE_LANGUAGE,
 } from "@/lib/sample-code";
-import {
-  GithubFilesRequestSchema,
-  inferLanguageFromFilename,
-  isSafeRawGithubUrl,
-} from "@/lib/schemas";
+import { inferLanguageFromFilename } from "@/lib/schemas";
 import type {
   AuditInputMode,
   AuditResponse,
@@ -95,28 +92,15 @@ export function useSentinelWorkbench() {
     setValidationError(null);
     setApiError(null);
 
-    const trimmed = githubUrl.trim();
-    if (isSafeRawGithubUrl(trimmed)) {
-      setValidationError(
-        'Direct raw.githubusercontent.com URL detected — click "Audit Code" directly.'
-      );
-      return;
-    }
-
-    const parsedRepoReq = GithubFilesRequestSchema.safeParse({
-      repoUrl: trimmed,
-    });
-    if (!parsedRepoReq.success) {
-      setValidationError(
-        parsedRepoReq.error.issues[0]?.message ??
-          "Please enter a valid GitHub repository URL."
-      );
+    const resolvedRepoReq = resolveRepoFilesRequestPayload(githubUrl);
+    if (!resolvedRepoReq.ok) {
+      setValidationError(resolvedRepoReq.error);
       return;
     }
 
     setIsFetchingFiles(true);
     try {
-      const treeResult = await requestGithubRepoFiles(parsedRepoReq.data);
+      const treeResult = await requestGithubRepoFiles(resolvedRepoReq.data);
       if (!treeResult.ok) {
         setValidationError(treeResult.error);
         setRepoContext(null);

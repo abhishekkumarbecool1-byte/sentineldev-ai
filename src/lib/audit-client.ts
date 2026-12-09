@@ -1,7 +1,7 @@
-import { DESKTOP_BREAKPOINT_PX } from "@/lib/constants";
 import {
   AuditRequestSchema,
   AuditResponseSchema,
+  GithubFilesRequestSchema,
   GithubFilesResponseSchema,
   isSafeRawGithubUrl,
   parseGithubRepoUrl,
@@ -17,7 +17,10 @@ import type {
   SupportedTestFramework,
 } from "@/types/audit";
 
-type ClientCallResult<T> =
+/**
+ * Discriminated result returned by client API and validation helpers.
+ */
+export type ClientCallResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string };
 
@@ -37,6 +40,36 @@ export function buildRawGithubFileUrl(
   return `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(
     branch
   )}/${encodedPath}`;
+}
+
+/**
+ * Validates a repository URL string into a `GithubFilesRequest` payload.
+ */
+export function resolveRepoFilesRequestPayload(
+  rawUrl: string
+): ClientCallResult<GithubFilesRequest> {
+  const trimmed = rawUrl.trim();
+  if (isSafeRawGithubUrl(trimmed)) {
+    return {
+      ok: false,
+      error:
+        'Direct raw.githubusercontent.com URL detected — click "Audit Code" directly.',
+    };
+  }
+
+  const parsedRepoReq = GithubFilesRequestSchema.safeParse({
+    repoUrl: trimmed,
+  });
+  if (!parsedRepoReq.success) {
+    return {
+      ok: false,
+      error:
+        parsedRepoReq.error.issues[0]?.message ??
+        "Please enter a valid GitHub repository URL.",
+    };
+  }
+
+  return { ok: true, data: parsedRepoReq.data };
 }
 
 /**
@@ -100,31 +133,6 @@ export function resolveAuditRequestPayload(params: {
 }
 
 /**
- * Smoothly scrolls to the results panel on tablet/mobile viewports while
- * honoring `prefers-reduced-motion`.
- */
-export function scrollElementIntoViewOnMobile(
-  element: HTMLElement | null
-): void {
-  if (
-    typeof window === "undefined" ||
-    window.innerWidth >= DESKTOP_BREAKPOINT_PX ||
-    !element ||
-    typeof element.scrollIntoView !== "function"
-  ) {
-    return;
-  }
-
-  const prefersReducedMotion =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  element.scrollIntoView({
-    behavior: prefersReducedMotion ? "auto" : "smooth",
-    block: "start",
-  });
-}
-
-/**
  * Calls `POST /api/github-files` and validates the returned file tree.
  */
 export async function requestGithubRepoFiles(
@@ -133,9 +141,7 @@ export async function requestGithubRepoFiles(
   try {
     const response = await fetch("/api/github-files", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(requestBody),
     });
 
@@ -152,10 +158,7 @@ export async function requestGithubRepoFiles(
 
     const validatedTree = GithubFilesResponseSchema.safeParse(payload);
     if (!validatedTree.success) {
-      return {
-        ok: false,
-        error: "Received an unexpected file list format.",
-      };
+      return { ok: false, error: "Received an unexpected file list format." };
     }
 
     return { ok: true, data: validatedTree.data };
@@ -176,9 +179,7 @@ export async function requestCodeAudit(
   try {
     const response = await fetch("/api/audit", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(requestBody),
     });
 

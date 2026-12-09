@@ -1,3 +1,4 @@
+import { DESKTOP_BREAKPOINT_PX } from "@/lib/constants";
 import type { AuditResponse } from "@/types/audit";
 
 /**
@@ -91,4 +92,29 @@ export function triggerMarkdownDownload(result: AuditResponse): void {
   link.click();
   link.remove();
   URL.revokeObjectURL(objectUrl);
+}
+
+/**
+ * Smoothly scrolls to an element on tablet/mobile viewports while honoring
+ * `prefers-reduced-motion`.
+ */
+export function scrollElementIntoViewOnMobile(
+  element: HTMLElement | null
+): void {
+  if (
+    typeof window === "undefined" ||
+    window.innerWidth >= DESKTOP_BREAKPOINT_PX ||
+    !element ||
+    typeof element.scrollIntoView !== "function"
+  ) {
+    return;
+  }
+
+  const prefersReducedMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  element.scrollIntoView({
+    behavior: prefersReducedMotion ? "auto" : "smooth",
+    block: "start",
+  });
 }
