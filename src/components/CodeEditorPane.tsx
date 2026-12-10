@@ -11,6 +11,26 @@ export interface CodeEditorPaneProps {
   onCodeChange: (value: string) => void;
 }
 
+function LineNumberGutter({
+  lineNumbers,
+  hasOverflowLines,
+}: {
+  lineNumbers: readonly number[];
+  hasOverflowLines: boolean;
+}): ReactElement {
+  return (
+    <div
+      aria-hidden="true"
+      className="hidden select-none border-r border-slate-800/80 py-2 pr-3 pl-2 text-right font-mono text-xs leading-relaxed text-slate-400 sm:block"
+    >
+      {lineNumbers.map((num) => (
+        <div key={num}>{num}</div>
+      ))}
+      {hasOverflowLines ? <div>…</div> : null}
+    </div>
+  );
+}
+
 /**
  * Monospace code editor textarea with line-number gutter, drag-and-drop hint,
  * and inline field validation feedback.
@@ -22,28 +42,23 @@ export function CodeEditorPane({
   validationError,
   onCodeChange,
 }: CodeEditorPaneProps): ReactElement {
+  const describedBy = validationError
+    ? "code-help code-char-count audit-validation-error"
+    : "code-help code-char-count";
+
   return (
     <div className="p-2">
       <div className="flex">
-        <div
-          aria-hidden="true"
-          className="hidden select-none border-r border-slate-800/80 py-2 pr-3 pl-2 text-right font-mono text-xs leading-relaxed text-slate-400 sm:block"
-        >
-          {lineNumbers.map((num) => (
-            <div key={num}>{num}</div>
-          ))}
-          {hasOverflowLines ? <div>…</div> : null}
-        </div>
+        <LineNumberGutter
+          lineNumbers={lineNumbers}
+          hasOverflowLines={hasOverflowLines}
+        />
         <textarea
           id="audit-code"
           name="code"
           value={code}
           onChange={(event) => onCodeChange(event.target.value)}
-          aria-describedby={
-            validationError
-              ? "code-help code-char-count audit-validation-error"
-              : "code-help code-char-count"
-          }
+          aria-describedby={describedBy}
           aria-invalid={Boolean(validationError)}
           placeholder="// Paste code here or drag & drop a source file (10–15,000 chars)..."
           className="h-72 min-h-[280px] w-full resize-y bg-transparent px-3 py-2 font-mono text-sm leading-relaxed text-slate-100 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"

@@ -3,20 +3,18 @@
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import {
   requestCodeAudit,
-  requestGithubRepoFiles,
   resolveAuditRequestPayload,
-  resolveRepoFilesRequestPayload,
 } from "@/lib/audit-client";
 import { scrollElementIntoViewOnMobile } from "@/lib/report";
 import {
   VULNERABLE_SAMPLE_CODE,
   VULNERABLE_SAMPLE_LANGUAGE,
 } from "@/lib/sample-code";
-import { inferLanguageFromFilename } from "@/lib/schemas";
+import { useRepoFileState } from "@/lib/use-repo-file-state";
+import { inferLanguageFromFilename } from "@/lib/validators";
 import type {
   AuditInputMode,
   AuditResponse,
-  GithubFilesResponse,
   SupportedLanguage,
   SupportedTestFramework,
 } from "@/types/audit";
@@ -29,12 +27,6 @@ export function useSentinelWorkbench() {
   const [inputMode, setInputMode] = useState<AuditInputMode>("code");
   const [code, setCode] = useState("");
   const [submittedCode, setSubmittedCode] = useState("");
-  const [githubUrl, setGithubUrl] = useState("");
-  const [repoContext, setRepoContext] = useState<GithubFilesResponse | null>(
-    null
-  );
-  const [selectedFile, setSelectedFile] = useState("");
-  const [isFetchingFiles, setIsFetchingFiles] = useState(false);
   const [language, setLanguage] = useState<SupportedLanguage>("auto");
   const [testFramework, setTestFramework] =
     useState<SupportedTestFramework>("vitest");
@@ -45,6 +37,12 @@ export function useSentinelWorkbench() {
 
   const submitButtonRef = useRef<HTMLButtonElement | null>(null);
   const resultsContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const repo = useRepoFileState({
+    onLanguageDetected: setLanguage,
+    onValidationError: setValidationError,
+    onApiError: setApiError,
+  });
 
   const handleInputModeChange = useCallback((mode: AuditInputMode): void => {
     setInputMode(mode);
@@ -64,19 +62,6 @@ export function useSentinelWorkbench() {
     setValidationError(message);
   }, []);
 
-  const handleGithubUrlChange = useCallback((value: string): void => {
-    setGithubUrl(value);
-    setRepoContext((prev) => (prev ? null : prev));
-    setSelectedFile("");
-    setValidationError((prev) => (prev ? null : prev));
-  }, []);
-
-  const handleSelectRepoFile = useCallback((filePath: string): void => {
-    setSelectedFile(filePath);
-    setLanguage(inferLanguageFromFilename(filePath));
-    setValidationError((prev) => (prev ? null : prev));
-  }, []);
-
   const handleDropCodeFile = useCallback(
     (content: string, filename: string): void => {
       setInputMode("code");
@@ -87,35 +72,6 @@ export function useSentinelWorkbench() {
     },
     []
   );
-
-  const handleFetchRepoFiles = useCallback(async (): Promise<void> => {
-    setValidationError(null);
-    setApiError(null);
-
-    const resolvedRepoReq = resolveRepoFilesRequestPayload(githubUrl);
-    if (!resolvedRepoReq.ok) {
-      setValidationError(resolvedRepoReq.error);
-      return;
-    }
-
-    setIsFetchingFiles(true);
-    try {
-      const treeResult = await requestGithubRepoFiles(resolvedRepoReq.data);
-      if (!treeResult.ok) {
-        setValidationError(treeResult.error);
-        setRepoContext(null);
-        setSelectedFile("");
-        return;
-      }
-
-      setRepoContext(treeResult.data);
-      const firstFile = treeResult.data.files[0] ?? "";
-      setSelectedFile(firstFile);
-      if (firstFile) setLanguage(inferLanguageFromFilename(firstFile));
-    } finally {
-      setIsFetchingFiles(false);
-    }
-  }, [githubUrl]);
 
   const handleLoadSample = useCallback((): void => {
     setInputMode("code");
@@ -134,13 +90,11 @@ export function useSentinelWorkbench() {
     if (inputMode === "code") {
       setCode("");
     } else {
-      setGithubUrl("");
-      setRepoContext(null);
-      setSelectedFile("");
+      repo.resetRepoState();
     }
     setValidationError(null);
     setApiError(null);
-  }, [inputMode]);
+  }, [inputMode, repo]);
 
   const runAudit = useCallback(async (): Promise<void> => {
     setValidationError(null);
@@ -149,9 +103,9 @@ export function useSentinelWorkbench() {
     const resolved = resolveAuditRequestPayload({
       inputMode,
       code,
-      githubUrl,
-      repoContext,
-      selectedFile,
+      githubUrl: repo.githubUrl,
+      repoContext: repo.repoContext,
+      selectedFile: repo.selectedFile,
       language,
       testFramework,
     });
@@ -177,11 +131,11 @@ export function useSentinelWorkbench() {
     }
   }, [
     code,
-    githubUrl,
     inputMode,
     language,
-    repoContext,
-    selectedFile,
+    repo.githubUrl,
+    repo.repoContext,
+    repo.selectedFile,
     testFramework,
   ]);
 
@@ -201,10 +155,10 @@ export function useSentinelWorkbench() {
     inputMode,
     code,
     submittedCode,
-    githubUrl,
-    repoContext,
-    selectedFile,
-    isFetchingFiles,
+    githubUrl: repo.githubUrl,
+    repoContext: repo.repoContext,
+    selectedFile: repo.selectedFile,
+    isFetchingFiles: repo.isFetchingFiles,
     language,
     testFramework,
     isLoading,
@@ -219,10 +173,10 @@ export function useSentinelWorkbench() {
     handleCodeChange,
     handleClearError,
     handleDropError,
-    handleGithubUrlChange,
-    handleSelectRepoFile,
+    handleGithubUrlChange: repo.handleGithubUrlChange,
+    handleSelectRepoFile: repo.handleSelectRepoFile,
     handleDropCodeFile,
-    handleFetchRepoFiles,
+    handleFetchRepoFiles: repo.handleFetchRepoFiles,
     handleLoadSample,
     handleTrySampleFromEmptyState,
     handleClear,

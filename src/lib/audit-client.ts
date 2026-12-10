@@ -1,13 +1,16 @@
+import type { z } from "zod";
 import {
   AuditRequestSchema,
   AuditResponseSchema,
   GithubFilesRequestSchema,
   GithubFilesResponseSchema,
+} from "@/lib/schemas";
+import {
+  extractApiErrorMessage,
   isSafeRawGithubUrl,
   parseGithubRepoUrl,
-} from "@/lib/schemas";
+} from "@/lib/validators";
 import type {
-  ApiErrorPayload,
   AuditInputMode,
   AuditRequest,
   AuditResponse,
@@ -72,6 +75,39 @@ export function resolveRepoFilesRequestPayload(
   return { ok: true, data: parsedRepoReq.data };
 }
 
+function resolveGithubUrlForAudit(
+  githubUrl: string,
+  repoContext: GithubFilesResponse | null,
+  selectedFile: string
+): ClientCallResult<string> {
+  const trimmed = githubUrl.trim();
+  if (repoContext && selectedFile) {
+    return {
+      ok: true,
+      data: buildRawGithubFileUrl(
+        repoContext.owner,
+        repoContext.repo,
+        repoContext.branch,
+        selectedFile
+      ),
+    };
+  }
+
+  if (
+    trimmed &&
+    !isSafeRawGithubUrl(trimmed) &&
+    parseGithubRepoUrl(trimmed) !== null
+  ) {
+    return {
+      ok: false,
+      error:
+        'Click "Fetch Files" to choose a file from this repository, or paste a raw.githubusercontent.com URL.',
+    };
+  }
+
+  return { ok: true, data: trimmed };
+}
+
 /**
  * Validates and resolves client form state into a strict `AuditRequest` payload.
  */
@@ -84,42 +120,33 @@ export function resolveAuditRequestPayload(params: {
   language: SupportedLanguage;
   testFramework: SupportedTestFramework;
 }): ClientCallResult<AuditRequest> {
-  let resolvedGithubUrl = params.githubUrl.trim();
-  if (params.inputMode === "url") {
-    if (params.repoContext && params.selectedFile) {
-      resolvedGithubUrl = buildRawGithubFileUrl(
-        params.repoContext.owner,
-        params.repoContext.repo,
-        params.repoContext.branch,
-        params.selectedFile
-      );
-    } else if (
-      resolvedGithubUrl &&
-      !isSafeRawGithubUrl(resolvedGithubUrl) &&
-      parseGithubRepoUrl(resolvedGithubUrl) !== null
-    ) {
-      return {
-        ok: false,
-        error:
-          'Click "Fetch Files" to choose a file from this repository, or paste a raw.githubusercontent.com URL.',
-      };
-    }
-  }
-
-  const parsed = AuditRequestSchema.safeParse(
+  const rawInput =
     params.inputMode === "code"
       ? {
           code: params.code,
           language: params.language,
           testFramework: params.testFramework,
         }
-      : {
-          githubUrl: resolvedGithubUrl,
-          language: params.language,
-          testFramework: params.testFramework,
-        }
-  );
+      : (() => {
+          const urlResolution = resolveGithubUrlForAudit(
+            params.githubUrl,
+            params.repoContext,
+            params.selectedFile
+          );
+          return urlResolution.ok
+            ? {
+                githubUrl: urlResolution.data,
+                language: params.language,
+                testFramework: params.testFramework,
+              }
+            : urlResolution;
+        })();
 
+  if ("ok" in rawInput && !rawInput.ok) {
+    return rawInput;
+  }
+
+  const parsed = AuditRequestSchema.safeParse(rawInput);
   if (!parsed.success) {
     return {
       ok: false,
@@ -128,84 +155,73 @@ export function resolveAuditRequestPayload(params: {
         "Please check your audit input fields.",
     };
   }
-
   return { ok: true, data: parsed.data };
+}
+
+async function postJsonAndValidate<TResponse>(
+  endpoint: string,
+  requestBody: unknown,
+  responseSchema: z.ZodType<TResponse>,
+  fallbackErrorPrefix: string,
+  invalidFormatError: string,
+  networkError: string
+): Promise<ClientCallResult<TResponse>> {
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(requestBody),
+    });
+
+    const payload: unknown = await response.json();
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: extractApiErrorMessage(
+          payload,
+          `${fallbackErrorPrefix} (HTTP ${response.status}).`
+        ),
+      };
+    }
+
+    const validated = responseSchema.safeParse(payload);
+    if (!validated.success) {
+      return { ok: false, error: invalidFormatError };
+    }
+    return { ok: true, data: validated.data };
+  } catch {
+    return { ok: false, error: networkError };
+  }
 }
 
 /**
  * Calls `POST /api/github-files` and validates the returned file tree.
  */
-export async function requestGithubRepoFiles(
+export function requestGithubRepoFiles(
   requestBody: GithubFilesRequest
 ): Promise<ClientCallResult<GithubFilesResponse>> {
-  try {
-    const response = await fetch("/api/github-files", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(requestBody),
-    });
-
-    const payload: unknown = await response.json();
-    if (!response.ok) {
-      const errorBody = payload as ApiErrorPayload;
-      return {
-        ok: false,
-        error:
-          errorBody.error ||
-          `Failed to load repository files (HTTP ${response.status}).`,
-      };
-    }
-
-    const validatedTree = GithubFilesResponseSchema.safeParse(payload);
-    if (!validatedTree.success) {
-      return { ok: false, error: "Received an unexpected file list format." };
-    }
-
-    return { ok: true, data: validatedTree.data };
-  } catch {
-    return {
-      ok: false,
-      error: "Network error while loading GitHub repository files.",
-    };
-  }
+  return postJsonAndValidate(
+    "/api/github-files",
+    requestBody,
+    GithubFilesResponseSchema,
+    "Failed to load repository files",
+    "Received an unexpected file list format.",
+    "Network error while loading GitHub repository files."
+  );
 }
 
 /**
  * Calls `POST /api/audit` and validates the returned structured audit response.
  */
-export async function requestCodeAudit(
+export function requestCodeAudit(
   requestBody: AuditRequest
 ): Promise<ClientCallResult<AuditResponse>> {
-  try {
-    const response = await fetch("/api/audit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(requestBody),
-    });
-
-    const payload: unknown = await response.json();
-    if (!response.ok) {
-      const errorBody = payload as ApiErrorPayload;
-      return {
-        ok: false,
-        error:
-          errorBody.error || `Audit request failed (HTTP ${response.status}).`,
-      };
-    }
-
-    const validatedResponse = AuditResponseSchema.safeParse(payload);
-    if (!validatedResponse.success) {
-      return {
-        ok: false,
-        error: "Received an unexpected audit response format.",
-      };
-    }
-
-    return { ok: true, data: validatedResponse.data };
-  } catch {
-    return {
-      ok: false,
-      error: "Network error while contacting the audit service.",
-    };
-  }
+  return postJsonAndValidate(
+    "/api/audit",
+    requestBody,
+    AuditResponseSchema,
+    "Audit request failed",
+    "Received an unexpected audit response format.",
+    "Network error while contacting the audit service."
+  );
 }

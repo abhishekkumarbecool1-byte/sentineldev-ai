@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
+import type { NextResponse } from "next/server";
 import {
   createRateLimitExceededResponse,
+  jsonError,
+  jsonSuccess,
   parseJsonRequestBody,
-} from "@/lib/api-helpers";
+} from "@/lib/api-response";
 import {
   fetchAuditableRepoTree,
   GithubUpstreamError,
@@ -12,12 +14,26 @@ import {
   setCachedGithubTree,
 } from "@/lib/github-cache";
 import { checkGithubFilesRateLimit, getClientIp } from "@/lib/rate-limit";
-import {
-  GithubFilesRequestSchema,
-  parseGithubRepoUrl,
-} from "@/lib/schemas";
+import { GithubFilesRequestSchema } from "@/lib/schemas";
+import { parseGithubRepoUrl } from "@/lib/validators";
 
 export const maxDuration = 30;
+
+async function fetchAndCacheRepoTree(
+  owner: string,
+  repo: string
+): Promise<NextResponse> {
+  try {
+    const resultPayload = await fetchAuditableRepoTree(owner, repo);
+    setCachedGithubTree(owner, repo, resultPayload);
+    return jsonSuccess(resultPayload, 200);
+  } catch (error: unknown) {
+    if (error instanceof GithubUpstreamError) {
+      return jsonError(error.message, error.status);
+    }
+    return jsonError("Unexpected error while fetching repository files.", 500);
+  }
+}
 
 /**
  * POST /api/github-files
@@ -34,47 +50,28 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const parsedJson = await parseJsonRequestBody(request);
-  if (!parsedJson.ok) return parsedJson.response;
+  if (!parsedJson.ok) {
+    return parsedJson.response;
+  }
 
   const parsedRequest = GithubFilesRequestSchema.safeParse(parsedJson.data);
   if (!parsedRequest.success) {
-    return NextResponse.json(
-      {
-        error: "Invalid GitHub repository URL.",
-        details: parsedRequest.error.flatten().fieldErrors,
-      },
-      { status: 400 }
+    return jsonError(
+      "Invalid GitHub repository URL.",
+      400,
+      parsedRequest.error.flatten().fieldErrors
     );
   }
 
   const repoParts = parseGithubRepoUrl(parsedRequest.data.repoUrl);
   if (!repoParts) {
-    return NextResponse.json(
-      { error: "Invalid GitHub repository URL." },
-      { status: 400 }
-    );
+    return jsonError("Invalid GitHub repository URL.", 400);
   }
 
-  const { owner, repo } = repoParts;
-  const cachedTree = getCachedGithubTree(owner, repo);
+  const cachedTree = getCachedGithubTree(repoParts.owner, repoParts.repo);
   if (cachedTree) {
-    return NextResponse.json(cachedTree, { status: 200 });
+    return jsonSuccess(cachedTree, 200);
   }
 
-  try {
-    const resultPayload = await fetchAuditableRepoTree(owner, repo);
-    setCachedGithubTree(owner, repo, resultPayload);
-    return NextResponse.json(resultPayload, { status: 200 });
-  } catch (error: unknown) {
-    if (error instanceof GithubUpstreamError) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: error.status }
-      );
-    }
-    return NextResponse.json(
-      { error: "Unexpected error while fetching repository files." },
-      { status: 500 }
-    );
-  }
+  return fetchAndCacheRepoTree(repoParts.owner, repoParts.repo);
 }

@@ -35,14 +35,60 @@ function isAbortError(error: unknown): boolean {
   if (error instanceof GeminiAuditError && error.code === "TIMEOUT") {
     return true;
   }
-  if (error instanceof Error) {
-    return (
-      error.name === "AbortError" ||
-      error.message.toLowerCase().includes("aborted") ||
-      error.message.toLowerCase().includes("timed out")
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  const message = error.message.toLowerCase();
+  return (
+    error.name === "AbortError" ||
+    message.includes("aborted") ||
+    message.includes("timed out")
+  );
+}
+
+function normalizeGeminiError(error: unknown): GeminiAuditError {
+  if (error instanceof GeminiAuditError) {
+    return error;
+  }
+  if (isAbortError(error)) {
+    return new GeminiAuditError(
+      "AI audit request timed out. Please try again.",
+      "TIMEOUT"
     );
   }
-  return false;
+  return new GeminiAuditError(
+    "Failed to complete AI code audit. Please try again later.",
+    "API_ERROR"
+  );
+}
+
+function parseAndValidateAuditText(rawText: string | undefined): AuditResponse {
+  const trimmed = rawText?.trim();
+  if (!trimmed) {
+    throw new GeminiAuditError(
+      "Gemini returned an empty response.",
+      "INVALID_RESPONSE"
+    );
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    throw new GeminiAuditError(
+      "Gemini returned invalid JSON output.",
+      "INVALID_RESPONSE"
+    );
+  }
+
+  const validated = AuditResponseSchema.safeParse(parsed);
+  if (!validated.success) {
+    throw new GeminiAuditError(
+      "Gemini output did not match the expected audit schema.",
+      "INVALID_RESPONSE"
+    );
+  }
+  return validated.data;
 }
 
 async function executeSingleAuditAttempt(
@@ -67,66 +113,38 @@ async function executeSingleAuditAttempt(
   });
 
   try {
-    const generatePromise = ai.models.generateContent({
-      model,
-      contents: prompt,
-      config: {
-        abortSignal: controller.signal,
-        systemInstruction: SENTINELDEV_SYSTEM_INSTRUCTION,
-        temperature: 0.1,
-        responseMimeType: "application/json",
-        responseSchema: AUDIT_RESPONSE_JSON_SCHEMA,
-      },
-    });
-
-    const response = await Promise.race([generatePromise, timeoutPromise]);
-    const rawText = response.text?.trim();
-
-    if (!rawText) {
-      throw new GeminiAuditError(
-        "Gemini returned an empty response.",
-        "INVALID_RESPONSE"
-      );
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      throw new GeminiAuditError(
-        "Gemini returned invalid JSON output.",
-        "INVALID_RESPONSE"
-      );
-    }
-
-    const validated = AuditResponseSchema.safeParse(parsed);
-    if (!validated.success) {
-      throw new GeminiAuditError(
-        "Gemini output did not match the expected audit schema.",
-        "INVALID_RESPONSE"
-      );
-    }
-
-    return validated.data;
+    const response = await Promise.race([
+      ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: {
+          abortSignal: controller.signal,
+          systemInstruction: SENTINELDEV_SYSTEM_INSTRUCTION,
+          temperature: 0.1,
+          responseMimeType: "application/json",
+          responseSchema: AUDIT_RESPONSE_JSON_SCHEMA,
+        },
+      }),
+      timeoutPromise,
+    ]);
+    return parseAndValidateAuditText(response.text);
   } catch (error: unknown) {
-    if (error instanceof GeminiAuditError) {
-      throw error;
-    }
-    if (isAbortError(error)) {
-      throw new GeminiAuditError(
-        "AI audit request timed out. Please try again.",
-        "TIMEOUT"
-      );
-    }
-    throw new GeminiAuditError(
-      "Failed to complete AI code audit. Please try again later.",
-      "API_ERROR"
-    );
+    throw normalizeGeminiError(error);
   } finally {
     if (timeoutId !== undefined) {
       clearTimeout(timeoutId);
     }
   }
+}
+
+function isRetryableAuditError(
+  error: GeminiAuditError,
+  attempt: number
+): boolean {
+  return (
+    attempt < MAX_AUDIT_ATTEMPTS &&
+    (error.code === "API_ERROR" || error.code === "INVALID_RESPONSE")
+  );
 }
 
 /**
@@ -154,37 +172,19 @@ export async function analyzeCodeWithGemini(
   );
   const ai = new GoogleGenAI({ apiKey });
 
-  let lastError: GeminiAuditError | undefined;
-
   for (let attempt = 1; attempt <= MAX_AUDIT_ATTEMPTS; attempt += 1) {
     try {
       return await executeSingleAuditAttempt(ai, model, prompt, timeoutMs);
     } catch (error: unknown) {
-      const auditError =
-        error instanceof GeminiAuditError
-          ? error
-          : new GeminiAuditError(
-              "Failed to complete AI code audit. Please try again later.",
-              "API_ERROR"
-            );
-
-      lastError = auditError;
-      const shouldRetry =
-        attempt < MAX_AUDIT_ATTEMPTS &&
-        (auditError.code === "API_ERROR" ||
-          auditError.code === "INVALID_RESPONSE");
-
-      if (!shouldRetry) {
+      const auditError = normalizeGeminiError(error);
+      if (!isRetryableAuditError(auditError, attempt)) {
         throw auditError;
       }
     }
   }
 
-  throw (
-    lastError ??
-    new GeminiAuditError(
-      "Failed to complete AI code audit. Please try again later.",
-      "API_ERROR"
-    )
+  throw new GeminiAuditError(
+    "Failed to complete AI code audit. Please try again later.",
+    "API_ERROR"
   );
 }

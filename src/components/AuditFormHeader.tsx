@@ -1,6 +1,6 @@
 "use client";
 
-import { Code2, Globe, Sparkles } from "lucide-react";
+import { Code2, Globe, Sparkles, type LucideIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { MAX_CODE_LENGTH, NEAR_LIMIT_CHARS } from "@/lib/constants";
 import type { AuditInputMode } from "@/types/audit";
@@ -11,8 +11,34 @@ function getCharCounterClass(length: number): string {
   return "text-slate-300";
 }
 
+function ModeToggleButton({
+  active,
+  label,
+  Icon,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  Icon: LucideIcon;
+  onClick: () => void;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
+        active ? "bg-blue-600 text-white" : "text-slate-300 hover:text-white"
+      }`}
+    >
+      <Icon className="h-4 w-4" aria-hidden="true" />
+      {label}
+    </button>
+  );
+}
+
 /**
- * Top section header for `AuditForm` with the Paste Code / GitHub Repo mode toggle.
+ * Top section header for `CodeInputPanel` with the Paste Code / GitHub Repo mode toggle.
  */
 export function AuditFormModeHeader({
   inputMode,
@@ -35,34 +61,35 @@ export function AuditFormModeHeader({
         aria-label="Source input mode"
         className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-1"
       >
-        <button
-          type="button"
-          aria-pressed={inputMode === "code"}
+        <ModeToggleButton
+          active={inputMode === "code"}
+          label="Paste Code"
+          Icon={Code2}
           onClick={() => onInputModeChange("code")}
-          className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
-            inputMode === "code"
-              ? "bg-blue-600 text-white"
-              : "text-slate-300 hover:text-white"
-          }`}
-        >
-          <Code2 className="h-4 w-4" aria-hidden="true" />
-          Paste Code
-        </button>
-        <button
-          type="button"
-          aria-pressed={inputMode === "url"}
+        />
+        <ModeToggleButton
+          active={inputMode === "url"}
+          label="GitHub Repo"
+          Icon={Globe}
           onClick={() => onInputModeChange("url")}
-          className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
-            inputMode === "url"
-              ? "bg-blue-600 text-white"
-              : "text-slate-300 hover:text-white"
-          }`}
-        >
-          <Globe className="h-4 w-4" aria-hidden="true" />
-          GitHub Repo
-        </button>
+        />
       </div>
     </div>
+  );
+}
+
+function EditorLabel({ inputMode }: { inputMode: AuditInputMode }): ReactElement {
+  if (inputMode === "code") {
+    return (
+      <label htmlFor="audit-code" className="text-xs font-medium text-slate-200">
+        Code Snippet
+      </label>
+    );
+  }
+  return (
+    <label htmlFor="github-url" className="text-xs font-medium text-slate-200">
+      GitHub Repo or Raw URL
+    </label>
   );
 }
 
@@ -85,15 +112,7 @@ export function AuditEditorToolbar({
 }): ReactElement {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/70 px-4 py-2">
-      {inputMode === "code" ? (
-        <label htmlFor="audit-code" className="text-xs font-medium text-slate-200">
-          Code Snippet
-        </label>
-      ) : (
-        <label htmlFor="github-url" className="text-xs font-medium text-slate-200">
-          GitHub Repo or Raw URL
-        </label>
-      )}
+      <EditorLabel inputMode={inputMode} />
 
       <div className="flex flex-wrap items-center gap-2">
         {inputMode === "code" ? (

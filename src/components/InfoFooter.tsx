@@ -3,10 +3,18 @@ import {
   ExternalLink,
   FileCode2,
   ShieldAlert,
+  type LucideIcon,
 } from "lucide-react";
 import type { ReactElement } from "react";
 
-const FEATURE_CARDS = [
+interface FeatureCardItem {
+  readonly title: string;
+  readonly description: string;
+  readonly Icon: LucideIcon;
+  readonly iconColorClass: string;
+}
+
+const FEATURE_CARDS: readonly FeatureCardItem[] = [
   {
     title: "Security",
     description: "OWASP risks with CWE IDs and secure fixes.",
@@ -25,7 +33,26 @@ const FEATURE_CARDS = [
     Icon: FileCode2,
     iconColorClass: "text-emerald-300",
   },
-] as const;
+];
+
+function FeatureCard({
+  title,
+  description,
+  Icon,
+  iconColorClass,
+}: FeatureCardItem): ReactElement {
+  return (
+    <article className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+      <div className="flex items-center gap-2">
+        <Icon className={`h-4 w-4 shrink-0 ${iconColorClass}`} aria-hidden="true" />
+        <h3 className="text-sm font-semibold text-slate-100">{title}</h3>
+      </div>
+      <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+        {description}
+      </p>
+    </article>
+  );
+}
 
 /**
  * Compact informational overview section rendered below the main audit workbench.
@@ -51,22 +78,8 @@ export function AboutSection(): ReactElement {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-        {FEATURE_CARDS.map(({ title, description, Icon, iconColorClass }) => (
-          <article
-            key={title}
-            className="rounded-xl border border-slate-800 bg-slate-900/70 p-4"
-          >
-            <div className="flex items-center gap-2">
-              <Icon
-                className={`h-4 w-4 shrink-0 ${iconColorClass}`}
-                aria-hidden="true"
-              />
-              <h3 className="text-sm font-semibold text-slate-100">{title}</h3>
-            </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-              {description}
-            </p>
-          </article>
+        {FEATURE_CARDS.map((card) => (
+          <FeatureCard key={card.title} {...card} />
         ))}
       </div>
 

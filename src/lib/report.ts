@@ -1,5 +1,55 @@
 import { DESKTOP_BREAKPOINT_PX } from "@/lib/constants";
-import type { AuditResponse } from "@/types/audit";
+import type {
+  AccessibilityIssue,
+  AuditResponse,
+  SecurityIssue,
+} from "@/types/audit";
+
+function formatSecurityIssuesSection(
+  issues: readonly SecurityIssue[]
+): string[] {
+  const lines = [`## Security Issues (${issues.length})`, ""];
+  if (issues.length === 0) {
+    lines.push("No security vulnerabilities detected.", "");
+    return lines;
+  }
+
+  for (const issue of issues) {
+    const location = issue.line !== null ? `Line ${issue.line}` : "General";
+    const cweLabel = issue.cweId ? ` • ${issue.cweId}` : "";
+    lines.push(
+      `### [${issue.severity.toUpperCase()}${cweLabel}] ${issue.title} (${location})`,
+      "",
+      issue.description,
+      "",
+      `**Fix:** ${issue.fix}`,
+      ""
+    );
+  }
+  return lines;
+}
+
+function formatAccessibilityIssuesSection(
+  issues: readonly AccessibilityIssue[]
+): string[] {
+  const lines = [`## Accessibility Issues (${issues.length})`, ""];
+  if (issues.length === 0) {
+    lines.push("No WCAG AA accessibility issues detected.", "");
+    return lines;
+  }
+
+  for (const issue of issues) {
+    lines.push(
+      `### [${issue.severity.toUpperCase()}] ${issue.wcagRule}`,
+      "",
+      issue.description,
+      "",
+      `**Fix:** ${issue.fix}`,
+      ""
+    );
+  }
+  return lines;
+}
 
 /**
  * Formats an `AuditResponse` into a clean, downloadable Markdown report.
@@ -14,43 +64,9 @@ export function formatAuditReportMarkdown(result: AuditResponse): string {
     "",
     result.summary,
     "",
-    `## Security Issues (${result.securityIssues.length})`,
-    "",
+    ...formatSecurityIssuesSection(result.securityIssues),
+    ...formatAccessibilityIssuesSection(result.accessibilityIssues),
   ];
-
-  if (result.securityIssues.length === 0) {
-    lines.push("No security vulnerabilities detected.", "");
-  } else {
-    for (const issue of result.securityIssues) {
-      const location = issue.line !== null ? `Line ${issue.line}` : "General";
-      const cweLabel = issue.cweId ? ` • ${issue.cweId}` : "";
-      lines.push(
-        `### [${issue.severity.toUpperCase()}${cweLabel}] ${issue.title} (${location})`,
-        "",
-        issue.description,
-        "",
-        `**Fix:** ${issue.fix}`,
-        ""
-      );
-    }
-  }
-
-  lines.push(`## Accessibility Issues (${result.accessibilityIssues.length})`, "");
-
-  if (result.accessibilityIssues.length === 0) {
-    lines.push("No WCAG AA accessibility issues detected.", "");
-  } else {
-    for (const issue of result.accessibilityIssues) {
-      lines.push(
-        `### [${issue.severity.toUpperCase()}] ${issue.wcagRule}`,
-        "",
-        issue.description,
-        "",
-        `**Fix:** ${issue.fix}`,
-        ""
-      );
-    }
-  }
 
   if (result.patchedCode.trim().length > 0) {
     lines.push(

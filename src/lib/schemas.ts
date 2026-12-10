@@ -11,7 +11,7 @@ import {
   inferLanguageFromFilename,
   isSafeRawGithubUrl,
   parseGithubRepoUrl,
-} from "@/lib/github-url";
+} from "@/lib/validators";
 import type {
   AccessibilityIssue,
   AuditRequest,
