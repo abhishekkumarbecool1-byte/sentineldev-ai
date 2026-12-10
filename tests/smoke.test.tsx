@@ -5,6 +5,8 @@ import Home from "@/app/page";
 describe("SentinelDev scaffold", () => {
   it("renders the placeholder heading", () => {
     render(<Home />);
-    expect(screen.getByRole("heading", { name: "SentinelDev" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "SentinelDev" })
+    ).toBeInTheDocument();
   });
 });

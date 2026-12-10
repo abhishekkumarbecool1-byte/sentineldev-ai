@@ -20,11 +20,7 @@ export const SUPPORTED_LANGUAGES = [
   "auto",
 ] as const;
 
-export const SUPPORTED_TEST_FRAMEWORKS = [
-  "vitest",
-  "jest",
-  "pytest",
-] as const;
+export const SUPPORTED_TEST_FRAMEWORKS = ["vitest", "jest", "pytest"] as const;
 
 export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   auto: "Auto-detect",

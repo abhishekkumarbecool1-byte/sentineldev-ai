@@ -39,7 +39,7 @@ const VALID_AUDIT_PAYLOAD = {
   ],
   accessibilityIssues: [],
   patchedCode:
-    'export function greet(name: string) { const safe = name.slice(0, 64); return `Hello, ${safe}`; }',
+    "export function greet(name: string) { const safe = name.slice(0, 64); return `Hello, ${safe}`; }",
   unitTests: {
     framework: "vitest",
     filename: "tests/sample.test.ts",
@@ -210,9 +210,9 @@ describe("POST /api/audit", () => {
       })
     );
     expect(notFoundResponse.status).toBe(400);
-    expect(((await notFoundResponse.json()) as { error: string }).error).toMatch(
-      /HTTP 404/
-    );
+    expect(
+      ((await notFoundResponse.json()) as { error: string }).error
+    ).toMatch(/HTTP 404/);
 
     const abortError = new Error("Aborted");
     abortError.name = "AbortError";

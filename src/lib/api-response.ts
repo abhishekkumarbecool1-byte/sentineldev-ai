@@ -5,8 +5,7 @@ import type { RateLimitResult } from "@/types/audit";
  * Result returned when parsing a JSON request body safely.
  */
 export type JsonBodyParseResult =
-  | { ok: true; data: unknown }
-  | { ok: false; response: NextResponse };
+  { ok: true; data: unknown } | { ok: false; response: NextResponse };
 
 /**
  * Returns a typed JSON success response with the given HTTP status code.

@@ -72,7 +72,9 @@ describe("POST /api/github-files", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ default_branch: "main" }), { status: 200 })
+        new Response(JSON.stringify({ default_branch: "main" }), {
+          status: 200,
+        })
       )
       .mockResolvedValueOnce(
         new Response(
@@ -169,7 +171,9 @@ describe("POST /api/github-files", () => {
   it("returns 403/429 cleanly when GitHub API rate limit is exceeded", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response("API rate limit exceeded", { status: 403 }));
+      .mockResolvedValueOnce(
+        new Response("API rate limit exceeded", { status: 403 })
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     const response = await POST(
@@ -219,7 +223,9 @@ describe("POST /api/github-files", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ default_branch: "main" }), { status: 200 })
+        new Response(JSON.stringify({ default_branch: "main" }), {
+          status: 200,
+        })
       )
       .mockResolvedValueOnce(
         new Response(

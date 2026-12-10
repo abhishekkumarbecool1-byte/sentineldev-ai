@@ -4,67 +4,22 @@ import {
   MAX_TREE_FILES,
 } from "@/lib/constants";
 import {
+  GithubUpstreamError,
+  assertGithubApiResponseOk,
   isAuditableFilePath,
-  isSafeRawGithubUrl,
+  mapGithubFetchError,
   parseDefaultBranch,
   parseGithubTreeBlobPath,
   parseGithubTreeEntries,
+} from "@/lib/github-response";
+import {
+  isSafeRawGithubUrl,
   validateCodeLength,
   validateContentLengthHeader,
 } from "@/lib/validators";
 import type { GithubFilesResponse } from "@/types/audit";
 
-export { isAuditableFilePath };
-
-/**
- * Typed error raised when fetching raw source code or repository trees from GitHub fails.
- */
-export class GithubUpstreamError extends Error {
-  readonly status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = "GithubUpstreamError";
-    this.status = status;
-  }
-}
-
-function mapGithubFetchError(
-  error: unknown,
-  timeoutMessage: string,
-  fallbackMessage: string,
-  timeoutStatus: number,
-  fallbackStatus: number
-): GithubUpstreamError {
-  if (error instanceof GithubUpstreamError) {
-    return error;
-  }
-  if (error instanceof Error && error.name === "AbortError") {
-    return new GithubUpstreamError(timeoutMessage, timeoutStatus);
-  }
-  return new GithubUpstreamError(fallbackMessage, fallbackStatus);
-}
-
-function assertGithubApiResponseOk(response: Response): void {
-  if (response.status === 404) {
-    throw new GithubUpstreamError(
-      "GitHub repository or branch was not found, or the repository is private.",
-      404
-    );
-  }
-  if (response.status === 403 || response.status === 429) {
-    throw new GithubUpstreamError(
-      "GitHub API rate limit exceeded. Please try again later or paste code directly.",
-      response.status
-    );
-  }
-  if (!response.ok) {
-    throw new GithubUpstreamError(
-      `GitHub API request failed (HTTP ${response.status}).`,
-      502
-    );
-  }
-}
+export { GithubUpstreamError, isAuditableFilePath };
 
 async function fetchGithubJson(url: string): Promise<unknown> {
   const controller = new AbortController();

@@ -69,7 +69,9 @@ describe("SentinelDev UI", () => {
 
     // Switch to GitHub Repo mode
     fireEvent.click(screen.getByRole("button", { name: /github repo/i }));
-    expect(screen.getByLabelText(/github repo or raw url/i)).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/github repo or raw url/i)
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /fetch files/i })
     ).toBeInTheDocument();
@@ -94,9 +96,7 @@ describe("SentinelDev UI", () => {
     });
     const resultsSection = resultsHeading.closest("section");
     expect(resultsSection).toHaveAttribute("aria-live", "polite");
-    expect(
-      screen.getByText(/audit your code in seconds/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/audit your code in seconds/i)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /try the sample/i })
     ).toBeInTheDocument();
@@ -173,7 +173,9 @@ describe("SentinelDev UI", () => {
     // Collapsible long description
     const showMoreBtn = screen.getByRole("button", { name: "Show more" });
     fireEvent.click(showMoreBtn);
-    expect(screen.getByRole("button", { name: "Show less" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Show less" })
+    ).toBeInTheDocument();
 
     // Severity filter chips
     const highChip = screen.getByRole("button", { name: /high: 1/i });
@@ -199,7 +201,9 @@ describe("SentinelDev UI", () => {
     expect(screen.getByText(MOCK_AUDIT_RESULT.patchedCode)).toBeInTheDocument();
 
     const patchedPanel = screen.getByRole("tabpanel");
-    fireEvent.click(screen.getByRole("button", { name: /before \(original\)/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /before \(original\)/i })
+    );
     expect(within(patchedPanel).getByText(/renderUserBio/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /after \(patched\)/i }));
     expect(

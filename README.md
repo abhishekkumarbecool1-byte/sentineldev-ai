@@ -1,119 +1,154 @@
 # SentinelDev
 
-AI-powered **Security, WCAG 2.1 AA Accessibility, and Unit Test Auditor** built for **Challenge 4: Developer Tools & AI Engineering** using Next.js (App Router), strict TypeScript, Tailwind CSS, Zod, and the Google Gemini API (`@google/genai`).
+AI-powered **Security, WCAG 2.1 AA Accessibility, and Unit Test Auditor** built with Next.js (App Router), strict TypeScript, Tailwind CSS, Zod, and the Google Gemini API (`@google/genai`).
 
 - **Live Demo:** https://sentineldev-three.vercel.app
 
-## Challenge 4 Alignment
-
-SentinelDev accelerates everyday software engineering workflows by combining three critical code-review gates into a single pass:
-1. **Security Auditing**: Detects injection, XSS, auth, and input-validation risks with severity ratings, CWE identifiers, line references, and remediation guidance.
-2. **WCAG 2.1 AA Accessibility Review**: Flags missing semantic markup, accessible names, and ARIA gaps with rule citations and fixes.
-3. **Auto-Patched Code & Unit Test Synthesis**: Generates a fixed/accessible version of the submitted code alongside runnable unit test suites (`vitest`, `jest`, or `pytest`), one-click clipboard copy, and `.md` report export.
-
-## How I used Google Antigravity
-
-- **Iterative Architecture & Guardrails**: Used Antigravity to scaffold the Next.js App Router foundation strictly aligned with [`GEMINI.md`](GEMINI.md) (strict TypeScript, zero `any`, minimal dependencies under 10 MB, and server-only Gemini execution).
-- **AI Engineering & Security Hardening**: Designed structured JSON output schemas with Zod validation, `<untrusted_code>` prompt-injection delimiters, SSRF-safe GitHub raw/tree fetching, HTTP security headers, and per-IP rate limiting.
-- **Accessibility & UI Polish**: Used Antigravity's web-guidance workflows to implement semantic landmarks, a keyboard skip link, `aria-live="polite"` result announcements, and an accessible `role="tablist"` results dashboard.
-- **Automated Verification**: Generated and verified the offline Vitest + React Testing Library suite across schemas, rate limiting, mocked API routes, and UI interactions alongside `next build`.
-
 ## Architecture
+
+SentinelDev separates untrusted client input, SSRF-hardened GitHub fetching, rate limiting, and server-only Gemini inference into focused layers:
+
+1. **Client Workbench (`src/components/`, `src/lib/use-*.ts`)**:
+   - `Header` and `InfoFooter` provide semantic landmarks and product context.
+   - `CodeInputPanel` handles Paste Code / GitHub Repo mode switching, drag-and-drop ingestion, line-numbered code input, and client-side Zod pre-validation.
+   - `AuditResultsPanel` renders `aria-live="polite"` status updates, score summaries, severity filters, keyboard-accessible `role="tablist"` panels, Before/After diffs, and Markdown report export.
+2. **API Boundary (`src/app/api/`, `src/lib/api-response.ts`, `src/lib/rate-limiter.ts`)**:
+   - Unified `jsonSuccess`, `jsonError`, `createRateLimitExceededResponse`, and `parseJsonRequestBody` helpers enforce consistent HTTP responses without leaking internals.
+   - Bounded fixed-window `RateLimiter` instances protect both endpoints at 20 requests/minute per client IP.
+3. **Validation & Upstream Integrations (`src/lib/validators.ts`, `src/lib/schemas.ts`, `src/lib/github-api.ts`, `src/lib/gemini.ts`)**:
+   - Strict Zod schemas enforce 10–15,000 character bounds and structured JSON output.
+   - GitHub fetches restrict origins to `https://github.com/{owner}/{repo}` and `https://raw.githubusercontent.com/`, disable redirects (`redirect: "error"`), enforce 5-second timeouts, and cache repository trees in a bounded 60-second TTL/LRU cache (`max 50` entries).
+   - Gemini execution stays strictly server-side, wraps user code in `<untrusted_code>` delimiters, and retries once on transient errors or invalid JSON.
+
+## Project Structure
 
 ```text
 src/
 ├── app/
-│   ├── api/audit/route.ts         # POST /api/audit (rate limit, Zod validation, safe GitHub fetch, Gemini call)
-│   ├── api/github-files/route.ts  # POST /api/github-files (safe GitHub repo parsing, 60s TTL cache, & file tree)
-│   ├── globals.css                # Dark slate theme tokens & reduced-motion rules
-│   ├── layout.tsx                 # Root HTML document & metadata
-│   └── page.tsx                   # Skip link & semantic landing layout (<header> + <main> + <footer>)
+│   ├── api/
+│   │   ├── audit/route.ts             # POST /api/audit handler
+│   │   └── github-files/route.ts      # POST /api/github-files handler
+│   ├── globals.css                    # Dark slate theme & reduced-motion styles
+│   ├── layout.tsx                     # Root HTML document & metadata
+│   └── page.tsx                       # Skip link & semantic landing page
 ├── components/
-│   ├── AuditCodePreview.tsx       # Patched Code (Before/After toggle) & Unit Tests panels
-│   ├── AuditForm.tsx              # Source input container & drag-and-drop orchestrator
-│   ├── AuditFormControls.tsx      # Language/framework selectors & Audit Code submit bar
-│   ├── AuditFormHeader.tsx        # Mode toggle (Paste Code / GitHub Repo) & editor toolbar
-│   ├── AuditIssueList.tsx         # Security & WCAG 2.1 AA issue cards with copyable fixes
-│   ├── AuditResults.tsx           # aria-live="polite" tabbed dashboard & Markdown report export
-│   ├── AuditResultsControls.tsx   # Error banner, cycling skeleton loader, & accessible tablist
-│   ├── AuditResultsEmptyState.tsx # 3-step onboarding empty state & sample launcher
-│   ├── AuditScoreSummary.tsx      # Circular score ring, risk badge, & severity filter chips
-│   ├── CodeEditorPane.tsx         # Line-numbered monospace textarea & inline validation
-│   ├── Header.tsx                 # Brand logo, value proposition, & capability pills
-│   ├── InfoFooter.tsx             # Overview cards, supported languages, & hackathon footer
-│   ├── RepoInputPanel.tsx         # GitHub repo URL input, Fetch Files, & file selector
-│   ├── SentinelWorkbench.tsx      # Two-column workbench layout wiring form & results
-│   └── SeverityBadge.tsx          # Semantic severity icons for non-color status clarity
+│   ├── AuditCodePreview.tsx           # Patched Code & Unit Tests panels
+│   ├── AuditFormControls.tsx          # Language/framework selectors & submit bar
+│   ├── AuditFormHeader.tsx            # Input mode toggle & editor toolbar
+│   ├── AuditIssueCards.tsx            # Security & accessibility finding cards
+│   ├── AuditIssueList.tsx             # Filtered finding list & empty states
+│   ├── AuditResultsControls.tsx       # Error banner, skeleton loader, & tabs
+│   ├── AuditResultsEmptyState.tsx     # 3-step onboarding empty state
+│   ├── AuditResultsPanel.tsx          # Results dashboard & Markdown export
+│   ├── AuditScoreSummary.tsx          # Score summary & severity filter chips
+│   ├── AuditTabContent.tsx            # Active tabpanel switcher
+│   ├── CodeEditorPane.tsx             # Line-numbered editor & validation alert
+│   ├── CodeInputDropZone.tsx          # Drag-and-drop container for code/repo
+│   ├── CodeInputPanel.tsx             # Source input panel & form shortcuts
+│   ├── Header.tsx                     # Top navigation brand & capability pills
+│   ├── InfoFooter.tsx                 # Overview section & repository footer
+│   ├── RepoFilePicker.tsx             # Auditable repo file dropdown selector
+│   ├── RepoInputPanel.tsx             # GitHub URL input & Fetch Files action
+│   ├── ScoreRingGauge.tsx             # Circular SVG score ring & risk badge
+│   ├── SentinelWorkbench.tsx          # Two-column workbench coordinator
+│   └── SeverityBadge.tsx              # Non-color severity icon indicator
 ├── lib/
-│   ├── api-helpers.ts             # Shared JSON body parser & HTTP 429 rate-limit response helper
-│   ├── audit-client.ts            # Client-side API callers & request payload resolvers
-│   ├── constants.ts               # Centralized limits, timeouts, cache TTLs, & UI thresholds
-│   ├── gemini-prompt.ts           # System instruction, structured JSON schema, & prompt wrapper
-│   ├── gemini.ts                  # Server-only @google/genai client with timeout & retry
-│   ├── github-api.ts              # Safe GitHub raw & recursive tree fetchers
-│   ├── github-cache.ts            # Bounded 60s TTL/LRU cache (max 50 repos)
-│   ├── github-url.ts              # SSRF-safe GitHub repo/raw URL parsers & language inference
-│   ├── rate-limit.ts              # In-memory per-IP rate limiter (20 req/min, bounded >500 keys)
-│   ├── report.ts                  # Markdown audit report formatter, downloader, & mobile scroll
-│   ├── sample-code.ts             # Built-in vulnerable HTML/JS sample for instant testing
-│   ├── schemas.ts                 # Shared Zod validation schemas
-│   ├── use-audit-results-state.ts # Hook managing results tabs, severity filters, & copy state
-│   └── use-sentinel-workbench.ts  # Hook managing workbench form/audit state & validation
+│   ├── api-response.ts                # jsonSuccess, jsonError, 429 & body parser
+│   ├── audit-client.ts                # Typed browser fetch wrappers
+│   ├── audit-payload.ts               # Client request payload builders
+│   ├── constants.ts                   # Centralized limits, timeouts, & styles
+│   ├── gemini-errors.ts               # GeminiAuditError & output validation
+│   ├── gemini-prompt.ts               # System instruction & OpenAPI schema
+│   ├── gemini.ts                      # Server-only @google/genai client
+│   ├── github-api.ts                  # Safe GitHub raw & tree fetchers
+│   ├── github-cache.ts                # Bounded 60s TTL/LRU repo tree cache
+│   ├── github-response.ts             # GitHub API status & tree JSON parsers
+│   ├── rate-limit.ts                  # Per-route rate limiter instances
+│   ├── rate-limiter.ts                # Reusable bounded RateLimiter class
+│   ├── report.ts                      # Markdown formatter & file downloader
+│   ├── sample-code.ts                 # Built-in vulnerable HTML/JS sample
+│   ├── schemas.ts                     # Shared Zod validation schemas
+│   ├── use-audit-results-state.ts     # Results tab, filter, & copy hook
+│   ├── use-audit-runner.ts            # Audit submission & retry hook
+│   ├── use-code-drop.ts               # Drag-and-drop file ingestion hook
+│   ├── use-repo-file-state.ts         # GitHub repo lookup state hook
+│   ├── use-sentinel-workbench.ts      # Top-level workbench state hook
+│   └── validators.ts                  # Pure URL, bounds, & payload helpers
 └── types/
-    └── audit.ts                   # Shared TypeScript interfaces & union types (zero `any`)
+    └── audit.ts                       # Shared TypeScript interfaces & unions
 tests/
-├── audit-api.test.ts             # Mocked /api/audit, 429 rate-limit, retry, and Gemini timeout/error tests
-├── github-files.test.ts          # Mocked /api/github-files repo parsing, filtering, and 404/403/429 tests
-├── rate-limit.test.ts            # In-memory rate limiter & client IP extraction tests
-├── report.test.ts                # Markdown audit report formatting tests
-├── schemas.test.ts               # Zod validation, payload bounds, language inference, and SSRF tests
-├── smoke.test.tsx                # App scaffold render check
-└── ui.test.tsx                   # React Testing Library UI, tab navigation, repo import, and export tests
+├── audit-api.test.ts                  # /api/audit, retry, timeout, & 429 tests
+├── github-files.test.ts               # /api/github-files, caching, & SSRF tests
+├── rate-limit.test.ts                 # RateLimiter window & eviction tests
+├── report.test.ts                     # Markdown report formatting tests
+├── schemas.test.ts                    # Zod schema & SSRF validation tests
+├── smoke.test.tsx                     # Root page scaffold render test
+└── ui.test.tsx                        # Interactive workbench UI tests
 ```
 
-## Engineering Standards
-
-- **Security** (`next.config.ts`, `src/lib/rate-limit.ts`, `src/lib/schemas.ts`, `src/lib/gemini.ts`):
-  - `next.config.ts` disables `X-Powered-By` (`poweredByHeader: false`) and enforces `Strict-Transport-Security`, `Permissions-Policy`, `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, and `Referrer-Policy`.
-  - `src/lib/rate-limit.ts` enforces a 20 requests/minute per-IP limit on `POST /api/audit` and `POST /api/github-files`, returning HTTP `429` with `Retry-After`.
-  - `src/lib/schemas.ts` validates requests and Gemini outputs with Zod (`10`–`15,000` char limits) and blocks SSRF by restricting repo parsing to `https://github.com/{owner}/{repo}` and raw fetches to `https://raw.githubusercontent.com/` (`redirect: "error"`, `5s` timeout).
-  - `GEMINI_API_KEY` stays strictly server-side in `src/lib/gemini.ts`.
-- **Accessibility (WCAG AA)** (`src/app/page.tsx`, `src/components/`):
-  - Keyboard-accessible `Skip to main content` link (`sr-only focus:not-sr-only`) targeting `#main-content`.
-  - Semantic landmarks (`<header>`, `<main>`, `<section>`), explicit `<label>`/`id` bindings, high-contrast dark slate palette, visible `focus-visible` outlines on all controls, keyboard-navigable tabs, and `aria-live="polite"` results announcements.
-- **Testing** (`/tests`):
-  - Offline Vitest + React Testing Library suite covering Zod schemas, SSRF rejection, GitHub repo filtering, rate limiting, mocked `/api/audit` responses, Markdown export, and UI interactions.
-
-## Local Setup
+## Environment Setup
 
 1. Install dependencies:
+
    ```bash
    npm install
    ```
 
-2. Configure environment variables by copying `.env.example` to `.env.local` and setting your Gemini API key:
+2. Copy `.env.example` to `.env.local` and set your Gemini API key:
+
    ```bash
    cp .env.example .env.local
    ```
-   `.env.local`:
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   GEMINI_MODEL=gemini-3.8-flash
-   ```
+
+   | Variable         | Required | Default                 | Description                                             |
+   | ---------------- | -------- | ----------------------- | ------------------------------------------------------- |
+   | `GEMINI_API_KEY` | Yes      | —                       | Server-side Google Gemini API key (`src/lib/gemini.ts`) |
+   | `GEMINI_MODEL`   | No       | `gemini-3.5-flash-lite` | Optional Gemini model ID override                       |
 
 3. Start the development server:
+
    ```bash
    npm run dev
    ```
 
-## Running Tests & Production Build
+## API Endpoints
 
-Run the offline Vitest unit test suite (`@google/genai` and `fetch` are mocked in tests):
+### `POST /api/audit`
+
+Audits a code snippet or a safe `https://raw.githubusercontent.com/...` URL and returns structured security findings, WCAG 2.1 AA accessibility violations, `patchedCode`, and `unitTests`.
+
+- **Request body:**
+  - `code` (optional string, 10–15,000 chars) or `githubUrl` (optional `https://raw.githubusercontent.com/...` URL)
+  - `language`: `"typescript" | "javascript" | "python" | "html" | "auto"` (default `"auto"`)
+  - `testFramework`: `"vitest" | "jest" | "pytest"` (default `"vitest"`)
+- **Responses:**
+  - `200 OK`: Structured `AuditResponse` JSON (`summary`, `overallScore`, `securityIssues`, `accessibilityIssues`, `patchedCode`, `unitTests`)
+  - `400 Bad Request`: Invalid JSON, validation failure, or disallowed/unreachable GitHub raw URL
+  - `429 Too Many Requests`: Exceeded 20 requests/minute per IP (`Retry-After`, `X-RateLimit-*` headers)
+  - `500 Internal Server Error`: Missing `GEMINI_API_KEY` or upstream Gemini failure
+
+### `POST /api/github-files`
+
+Resolves a public `https://github.com/{owner}/{repo}` repository's default branch tree and returns up to 150 auditable source file paths (cached for 60 seconds).
+
+- **Request body:** `{ "repoUrl": "https://github.com/{owner}/{repo}" }`
+- **Responses:**
+  - `200 OK`: `{ owner, repo, branch, files }`
+  - `400 Bad Request`: Invalid JSON or non-GitHub/SSRF URL
+  - `403` / `429`: GitHub API rate limit or local per-IP rate limit exceeded
+  - `404 Not Found`: Repository or branch not found / private
+  - `502` / `504`: GitHub API error or 5-second timeout
+
+## Running Tests
+
+Run the offline Vitest + React Testing Library suite (`@google/genai` and `fetch` are mocked):
+
 ```bash
 npm test
 ```
 
-Run strict TypeScript typechecking and production build:
+Run ESLint, strict TypeScript typechecking, and the production build:
+
 ```bash
-npx tsc --noEmit && npm run build
+npm run lint && npx tsc --noEmit && npm run build
 ```

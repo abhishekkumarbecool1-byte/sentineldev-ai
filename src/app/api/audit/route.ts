@@ -6,22 +6,15 @@ import {
   parseJsonRequestBody,
 } from "@/lib/api-response";
 import { analyzeCodeWithGemini, GeminiAuditError } from "@/lib/gemini";
-import {
-  fetchSafeGithubRawCode,
-  GithubUpstreamError,
-} from "@/lib/github-api";
+import { fetchSafeGithubRawCode, GithubUpstreamError } from "@/lib/github-api";
 import { checkAuditRateLimit, getClientIp } from "@/lib/rate-limit";
 import { AuditRequestSchema } from "@/lib/schemas";
-import type {
-  SupportedLanguage,
-  SupportedTestFramework,
-} from "@/types/audit";
+import type { SupportedLanguage, SupportedTestFramework } from "@/types/audit";
 
 export const maxDuration = 60;
 
 type CodeResolution =
-  | { ok: true; code: string }
-  | { ok: false; response: NextResponse };
+  { ok: true; code: string } | { ok: false; response: NextResponse };
 
 async function resolveCodeToAudit(
   code?: string,
@@ -30,14 +23,20 @@ async function resolveCodeToAudit(
   if (!githubUrl) {
     return code
       ? { ok: true, code }
-      : { ok: false, response: jsonError("No source code available to audit.", 400) };
+      : {
+          ok: false,
+          response: jsonError("No source code available to audit.", 400),
+        };
   }
 
   try {
     const fetched = await fetchSafeGithubRawCode(githubUrl);
     return fetched
       ? { ok: true, code: fetched }
-      : { ok: false, response: jsonError("No source code available to audit.", 400) };
+      : {
+          ok: false,
+          response: jsonError("No source code available to audit.", 400),
+        };
   } catch (error: unknown) {
     const message =
       error instanceof GithubUpstreamError

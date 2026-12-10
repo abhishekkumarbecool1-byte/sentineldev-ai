@@ -26,7 +26,8 @@ describe("AuditRequestSchema", () => {
 
   it("accepts a valid raw GitHub URL without inline code", () => {
     const result = AuditRequestSchema.safeParse({
-      githubUrl: "https://raw.githubusercontent.com/vercel/next.js/canary/package.json",
+      githubUrl:
+        "https://raw.githubusercontent.com/vercel/next.js/canary/package.json",
       language: "javascript",
       testFramework: "jest",
     });
@@ -43,7 +44,13 @@ describe("AuditRequestSchema", () => {
   });
 
   it("accepts all supported language and testFramework enum values", () => {
-    const languages = ["typescript", "javascript", "python", "html", "auto"] as const;
+    const languages = [
+      "typescript",
+      "javascript",
+      "python",
+      "html",
+      "auto",
+    ] as const;
     const frameworks = ["vitest", "jest", "pytest"] as const;
 
     for (const language of languages) {
@@ -122,7 +129,8 @@ describe("AuditRequestSchema", () => {
 
 describe("AuditResponseSchema", () => {
   const validResponse = {
-    summary: "One critical SQL injection vulnerability and one missing aria-label.",
+    summary:
+      "One critical SQL injection vulnerability and one missing aria-label.",
     overallScore: 68,
     securityIssues: [
       {
@@ -180,10 +188,12 @@ describe("AuditResponseSchema", () => {
 
   it("rejects scores outside 0-100 and invalid severities", () => {
     expect(
-      AuditResponseSchema.safeParse({ ...validResponse, overallScore: 101 }).success
+      AuditResponseSchema.safeParse({ ...validResponse, overallScore: 101 })
+        .success
     ).toBe(false);
     expect(
-      AuditResponseSchema.safeParse({ ...validResponse, overallScore: -1 }).success
+      AuditResponseSchema.safeParse({ ...validResponse, overallScore: -1 })
+        .success
     ).toBe(false);
     expect(
       AuditResponseSchema.safeParse({

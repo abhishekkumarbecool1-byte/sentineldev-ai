@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactElement } from "react";
-import { AuditForm } from "@/components/AuditForm";
-import { AuditResults } from "@/components/AuditResults";
+import { AuditResultsPanel } from "@/components/AuditResultsPanel";
+import { CodeInputPanel } from "@/components/CodeInputPanel";
 import { useSentinelWorkbench } from "@/lib/use-sentinel-workbench";
 
 /**
@@ -10,50 +10,78 @@ import { useSentinelWorkbench } from "@/lib/use-sentinel-workbench";
  * and audit results dashboard.
  */
 export function SentinelWorkbench(): ReactElement {
-  const workbench = useSentinelWorkbench();
+  const {
+    inputMode,
+    code,
+    submittedCode,
+    githubUrl,
+    repoContext,
+    selectedFile,
+    isFetchingFiles,
+    language,
+    testFramework,
+    isLoading,
+    validationError,
+    apiError,
+    result,
+    submitButtonRef,
+    resultsContainerRef,
+    setLanguage,
+    setTestFramework,
+    handleInputModeChange,
+    handleCodeChange,
+    handleClearError,
+    handleDropError,
+    handleGithubUrlChange,
+    handleSelectRepoFile,
+    handleDropCodeFile,
+    handleFetchRepoFiles,
+    handleLoadSample,
+    handleTrySampleFromEmptyState,
+    handleClear,
+    handleSubmit,
+    handleRetry,
+  } = useSentinelWorkbench();
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
       <div className="min-w-0 lg:col-span-5">
-        <AuditForm
-          inputMode={workbench.inputMode}
-          code={workbench.code}
-          githubUrl={workbench.githubUrl}
-          repoContext={workbench.repoContext}
-          selectedFile={workbench.selectedFile}
-          isFetchingFiles={workbench.isFetchingFiles}
-          language={workbench.language}
-          testFramework={workbench.testFramework}
-          isLoading={workbench.isLoading}
-          validationError={workbench.validationError}
-          submitButtonRef={workbench.submitButtonRef}
-          onInputModeChange={workbench.handleInputModeChange}
-          onCodeChange={workbench.handleCodeChange}
-          onDropCodeFile={workbench.handleDropCodeFile}
-          onDropError={workbench.handleDropError}
-          onGithubUrlChange={workbench.handleGithubUrlChange}
-          onFetchRepoFiles={workbench.handleFetchRepoFiles}
-          onSelectRepoFile={workbench.handleSelectRepoFile}
-          onLanguageChange={workbench.setLanguage}
-          onTestFrameworkChange={workbench.setTestFramework}
-          onLoadSample={workbench.handleLoadSample}
-          onClear={workbench.handleClear}
-          onClearError={workbench.handleClearError}
-          onSubmit={workbench.handleSubmit}
+        <CodeInputPanel
+          inputMode={inputMode}
+          code={code}
+          githubUrl={githubUrl}
+          repoContext={repoContext}
+          selectedFile={selectedFile}
+          isFetchingFiles={isFetchingFiles}
+          language={language}
+          testFramework={testFramework}
+          isLoading={isLoading}
+          validationError={validationError}
+          submitButtonRef={submitButtonRef}
+          onInputModeChange={handleInputModeChange}
+          onCodeChange={handleCodeChange}
+          onDropCodeFile={handleDropCodeFile}
+          onDropError={handleDropError}
+          onGithubUrlChange={handleGithubUrlChange}
+          onFetchRepoFiles={handleFetchRepoFiles}
+          onSelectRepoFile={handleSelectRepoFile}
+          onLanguageChange={setLanguage}
+          onTestFrameworkChange={setTestFramework}
+          onLoadSample={handleLoadSample}
+          onClear={handleClear}
+          onClearError={handleClearError}
+          onSubmit={handleSubmit}
         />
       </div>
 
-      <div
-        ref={workbench.resultsContainerRef}
-        className="min-w-0 lg:col-span-7"
-      >
-        <AuditResults
-          result={workbench.result}
-          submittedCode={workbench.submittedCode}
-          isLoading={workbench.isLoading}
-          error={workbench.apiError}
-          onTrySample={workbench.handleTrySampleFromEmptyState}
-          onRetry={workbench.handleRetry}
+      <div ref={resultsContainerRef} className="min-w-0 lg:col-span-7">
+        <AuditResultsPanel
+          result={result}
+          submittedCode={submittedCode}
+          isLoading={isLoading}
+          error={apiError}
+          onTrySample={handleTrySampleFromEmptyState}
+          onRetry={handleRetry}
         />
       </div>
     </div>

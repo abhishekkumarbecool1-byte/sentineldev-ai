@@ -1,20 +1,15 @@
 "use client";
 
-import { useCallback, useRef, useState, type FormEvent } from "react";
-import {
-  requestCodeAudit,
-  resolveAuditRequestPayload,
-} from "@/lib/audit-client";
-import { scrollElementIntoViewOnMobile } from "@/lib/report";
+import { useCallback, useRef, useState } from "react";
 import {
   VULNERABLE_SAMPLE_CODE,
   VULNERABLE_SAMPLE_LANGUAGE,
 } from "@/lib/sample-code";
+import { useAuditRunner } from "@/lib/use-audit-runner";
 import { useRepoFileState } from "@/lib/use-repo-file-state";
 import { inferLanguageFromFilename } from "@/lib/validators";
 import type {
   AuditInputMode,
-  AuditResponse,
   SupportedLanguage,
   SupportedTestFramework,
 } from "@/types/audit";
@@ -26,20 +21,30 @@ import type {
 export function useSentinelWorkbench() {
   const [inputMode, setInputMode] = useState<AuditInputMode>("code");
   const [code, setCode] = useState("");
-  const [submittedCode, setSubmittedCode] = useState("");
   const [language, setLanguage] = useState<SupportedLanguage>("auto");
   const [testFramework, setTestFramework] =
     useState<SupportedTestFramework>("vitest");
-  const [isLoading, setIsLoading] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [result, setResult] = useState<AuditResponse | null>(null);
 
   const submitButtonRef = useRef<HTMLButtonElement | null>(null);
   const resultsContainerRef = useRef<HTMLDivElement | null>(null);
 
   const repo = useRepoFileState({
     onLanguageDetected: setLanguage,
+    onValidationError: setValidationError,
+    onApiError: setApiError,
+  });
+
+  const runner = useAuditRunner({
+    inputMode,
+    code,
+    githubUrl: repo.githubUrl,
+    repoContext: repo.repoContext,
+    selectedFile: repo.selectedFile,
+    language,
+    testFramework,
+    resultsContainerRef,
     onValidationError: setValidationError,
     onApiError: setApiError,
   });
@@ -96,75 +101,20 @@ export function useSentinelWorkbench() {
     setApiError(null);
   }, [inputMode, repo]);
 
-  const runAudit = useCallback(async (): Promise<void> => {
-    setValidationError(null);
-    setApiError(null);
-
-    const resolved = resolveAuditRequestPayload({
-      inputMode,
-      code,
-      githubUrl: repo.githubUrl,
-      repoContext: repo.repoContext,
-      selectedFile: repo.selectedFile,
-      language,
-      testFramework,
-    });
-    if (!resolved.ok) {
-      setValidationError(resolved.error);
-      return;
-    }
-
-    setSubmittedCode(inputMode === "code" ? code : "");
-    setIsLoading(true);
-    try {
-      const auditResult = await requestCodeAudit(resolved.data);
-      if (!auditResult.ok) {
-        setApiError(auditResult.error);
-        setResult(null);
-        return;
-      }
-
-      setResult(auditResult.data);
-      scrollElementIntoViewOnMobile(resultsContainerRef.current);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [
-    code,
-    inputMode,
-    language,
-    repo.githubUrl,
-    repo.repoContext,
-    repo.selectedFile,
-    testFramework,
-  ]);
-
-  const handleSubmit = useCallback(
-    (event: FormEvent<HTMLFormElement>): void => {
-      event.preventDefault();
-      void runAudit();
-    },
-    [runAudit]
-  );
-
-  const handleRetry = useCallback((): void => {
-    void runAudit();
-  }, [runAudit]);
-
   return {
     inputMode,
     code,
-    submittedCode,
+    submittedCode: runner.submittedCode,
     githubUrl: repo.githubUrl,
     repoContext: repo.repoContext,
     selectedFile: repo.selectedFile,
     isFetchingFiles: repo.isFetchingFiles,
     language,
     testFramework,
-    isLoading,
+    isLoading: runner.isLoading,
     validationError,
     apiError,
-    result,
+    result: runner.result,
     submitButtonRef,
     resultsContainerRef,
     setLanguage,
@@ -180,7 +130,7 @@ export function useSentinelWorkbench() {
     handleLoadSample,
     handleTrySampleFromEmptyState,
     handleClear,
-    handleSubmit,
-    handleRetry,
+    handleSubmit: runner.handleSubmit,
+    handleRetry: runner.handleRetry,
   };
 }

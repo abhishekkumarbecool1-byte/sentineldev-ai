@@ -20,10 +20,13 @@ export function useCodeFileDrop(
     [isDragging]
   );
 
-  const handleDragLeave = useCallback((event: DragEvent<HTMLDivElement>): void => {
-    event.preventDefault();
-    setIsDragging(false);
-  }, []);
+  const handleDragLeave = useCallback(
+    (event: DragEvent<HTMLDivElement>): void => {
+      event.preventDefault();
+      setIsDragging(false);
+    },
+    []
+  );
 
   const handleDrop = useCallback(
     async (event: DragEvent<HTMLDivElement>): Promise<void> => {

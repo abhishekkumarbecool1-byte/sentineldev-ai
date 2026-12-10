@@ -1,17 +1,7 @@
 "use client";
 
 import { Download } from "lucide-react";
-import {
-  memo,
-  useCallback,
-  useRef,
-  type KeyboardEvent,
-} from "react";
-import {
-  PatchedCodePanel,
-  UnitTestsPanel,
-} from "@/components/AuditCodePreview";
-import { AuditIssueList } from "@/components/AuditIssueList";
+import { memo, useCallback, useRef, type KeyboardEvent } from "react";
 import {
   AuditErrorBanner,
   AuditLoadingSkeleton,
@@ -19,11 +9,12 @@ import {
 } from "@/components/AuditResultsControls";
 import { AuditResultsEmptyState } from "@/components/AuditResultsEmptyState";
 import { AuditScoreSummary } from "@/components/AuditScoreSummary";
+import { AuditTabContent } from "@/components/AuditTabContent";
 import { triggerMarkdownDownload } from "@/lib/report";
 import { useAuditResultsState } from "@/lib/use-audit-results-state";
 import type { AuditResponse, ResultsTabId } from "@/types/audit";
 
-export interface AuditResultsProps {
+export interface AuditResultsPanelProps {
   result: AuditResponse | null;
   submittedCode: string;
   isLoading: boolean;
@@ -32,18 +23,30 @@ export interface AuditResultsProps {
   onRetry: () => void;
 }
 
+function getNextTabIndex(
+  key: string,
+  currentIndex: number,
+  totalTabs: number
+): number | null {
+  if (key === "ArrowRight") return (currentIndex + 1) % totalTabs;
+  if (key === "ArrowLeft") return (currentIndex - 1 + totalTabs) % totalTabs;
+  if (key === "Home") return 0;
+  if (key === "End") return totalTabs - 1;
+  return null;
+}
+
 /**
  * Interactive audit results dashboard managing loading states, error recovery,
  * keyboard-accessible tab navigation, severity filters, and Markdown export.
  */
-export const AuditResults = memo(function AuditResults({
+export const AuditResultsPanel = memo(function AuditResultsPanel({
   result,
   submittedCode,
   isLoading,
   error,
   onTrySample,
   onRetry,
-}: AuditResultsProps) {
+}: AuditResultsPanelProps) {
   const state = useAuditResultsState(result, isLoading);
   const tabRefs = useRef<Record<ResultsTabId, HTMLButtonElement | null>>({
     security: null,
@@ -52,31 +55,30 @@ export const AuditResults = memo(function AuditResults({
     tests: null,
   });
 
+  const registerTabRef = useCallback(
+    (tabId: ResultsTabId, element: HTMLButtonElement | null): void => {
+      tabRefs.current[tabId] = element;
+    },
+    []
+  );
+
   const handleDownloadReport = useCallback((): void => {
     if (result) triggerMarkdownDownload(result);
   }, [result]);
 
   const handleTabKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number): void => {
-      let nextIndex: number | null = null;
-      if (event.key === "ArrowRight") {
-        nextIndex = (currentIndex + 1) % state.tabs.length;
-      } else if (event.key === "ArrowLeft") {
-        nextIndex = (currentIndex - 1 + state.tabs.length) % state.tabs.length;
-      } else if (event.key === "Home") {
-        nextIndex = 0;
-      } else if (event.key === "End") {
-        nextIndex = state.tabs.length - 1;
-      }
-
-      if (nextIndex !== null) {
-        event.preventDefault();
-        const nextTab = state.tabs[nextIndex];
-        if (nextTab) {
-          state.setActiveTab(nextTab.id);
-          tabRefs.current[nextTab.id]?.focus();
-        }
-      }
+      const nextIndex = getNextTabIndex(
+        event.key,
+        currentIndex,
+        state.tabs.length
+      );
+      if (nextIndex === null) return;
+      event.preventDefault();
+      const nextTab = state.tabs[nextIndex];
+      if (!nextTab) return;
+      state.setActiveTab(nextTab.id);
+      tabRefs.current[nextTab.id]?.focus();
     },
     [state]
   );
@@ -95,7 +97,6 @@ export const AuditResults = memo(function AuditResults({
         >
           Audit Results
         </h2>
-
         {result && !isLoading ? (
           <button
             type="button"
@@ -126,67 +127,18 @@ export const AuditResults = memo(function AuditResults({
             onToggleSeverity={state.handleToggleSeverity}
             onResetSeverity={state.handleResetSeverity}
           />
-
           <AuditResultsTabs
             tabs={state.tabs}
             activeTab={state.activeTab}
-            tabRefs={tabRefs}
+            onRegisterTabRef={registerTabRef}
             onSelectTab={state.setActiveTab}
             onTabKeyDown={handleTabKeyDown}
           />
-
-          {state.activeTab === "security" ? (
-            <div
-              id="panel-security"
-              role="tabpanel"
-              aria-labelledby="tab-security"
-            >
-              <AuditIssueList
-                kind="security"
-                securityIssues={state.filteredSecurityIssues}
-                accessibilityIssues={state.filteredAccessibilityIssues}
-                severityFilter={state.severityFilter}
-                copiedTarget={state.copiedTarget}
-                onCopyFix={state.handleCopyText}
-              />
-            </div>
-          ) : null}
-
-          {state.activeTab === "accessibility" ? (
-            <div
-              id="panel-accessibility"
-              role="tabpanel"
-              aria-labelledby="tab-accessibility"
-            >
-              <AuditIssueList
-                kind="accessibility"
-                securityIssues={state.filteredSecurityIssues}
-                accessibilityIssues={state.filteredAccessibilityIssues}
-                severityFilter={state.severityFilter}
-                copiedTarget={state.copiedTarget}
-                onCopyFix={state.handleCopyText}
-              />
-            </div>
-          ) : null}
-
-          {state.activeTab === "patched" ? (
-            <PatchedCodePanel
-              patchedCode={result.patchedCode}
-              submittedCode={submittedCode}
-              codeDiffView={state.codeDiffView}
-              copiedTarget={state.copiedTarget}
-              onChangeDiffView={state.setCodeDiffView}
-              onCopyCode={state.handleCopyText}
-            />
-          ) : null}
-
-          {state.activeTab === "tests" ? (
-            <UnitTestsPanel
-              unitTests={result.unitTests}
-              copiedTarget={state.copiedTarget}
-              onCopyCode={state.handleCopyText}
-            />
-          ) : null}
+          <AuditTabContent
+            result={result}
+            submittedCode={submittedCode}
+            state={state}
+          />
         </div>
       ) : null}
     </section>

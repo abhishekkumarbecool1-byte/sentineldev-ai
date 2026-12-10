@@ -44,7 +44,10 @@ function FeatureCard({
   return (
     <article className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
       <div className="flex items-center gap-2">
-        <Icon className={`h-4 w-4 shrink-0 ${iconColorClass}`} aria-hidden="true" />
+        <Icon
+          className={`h-4 w-4 shrink-0 ${iconColorClass}`}
+          aria-hidden="true"
+        />
         <h3 className="text-sm font-semibold text-slate-100">{title}</h3>
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-slate-300">

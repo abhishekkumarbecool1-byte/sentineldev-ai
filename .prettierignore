@@ -1,0 +1,7 @@
+.next
+node_modules
+package-lock.json
+tsconfig.tsbuildinfo
+next-env.d.ts
+AGENTS.md
+GEMINI.md

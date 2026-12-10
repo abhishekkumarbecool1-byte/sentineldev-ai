@@ -130,7 +130,8 @@ export function useAuditResultsState(
   const tabs = useMemo(() => buildResultTabs(result), [result]);
   const severityCounts = useMemo(() => computeSeverityCounts(result), [result]);
   const filteredSecurityIssues = useMemo(
-    () => (result ? filterBySeverity(result.securityIssues, severityFilter) : []),
+    () =>
+      result ? filterBySeverity(result.securityIssues, severityFilter) : [],
     [result, severityFilter]
   );
   const filteredAccessibilityIssues = useMemo(

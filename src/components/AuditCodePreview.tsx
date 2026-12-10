@@ -13,6 +13,74 @@ export interface PatchedCodePanelProps {
   onCopyCode: (text: string, targetId: string) => void;
 }
 
+function CopyCodeButton({
+  copied,
+  ariaLabel,
+  onClick,
+}: {
+  copied: boolean;
+  ariaLabel: string;
+  onClick: () => void;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-100 transition-colors duration-150 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+    >
+      {copied ? (
+        <>
+          <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+          Copied!
+        </>
+      ) : (
+        <>
+          <Copy className="h-4 w-4" aria-hidden="true" />
+          Copy
+        </>
+      )}
+    </button>
+  );
+}
+
+function DiffViewToggle({
+  codeDiffView,
+  onChangeDiffView,
+}: {
+  codeDiffView: CodeDiffView;
+  onChangeDiffView: (view: CodeDiffView) => void;
+}): ReactElement {
+  return (
+    <div
+      role="group"
+      aria-label="Code comparison view"
+      className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-1"
+    >
+      {(
+        [
+          ["after", "After (Patched)"],
+          ["before", "Before (Original)"],
+        ] as const
+      ).map(([view, label]) => (
+        <button
+          key={view}
+          type="button"
+          aria-pressed={codeDiffView === view}
+          onClick={() => onChangeDiffView(view)}
+          className={`min-h-11 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
+            codeDiffView === view
+              ? "bg-blue-600 text-white"
+              : "text-slate-300 hover:text-white"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Renders the Fixed / Patched Code tabpanel with optional Before/After comparison
  * toggle and one-click clipboard copy.
@@ -35,62 +103,18 @@ export function PatchedCodePanel({
           <Wrench className="h-4 w-4 text-emerald-300" aria-hidden="true" />
           Fixed / Patched Code
         </h3>
-
         <div className="flex flex-wrap items-center gap-2">
           {submittedCode.trim().length > 0 ? (
-            <div
-              role="group"
-              aria-label="Code comparison view"
-              className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-1"
-            >
-              <button
-                type="button"
-                aria-pressed={codeDiffView === "after"}
-                onClick={() => onChangeDiffView("after")}
-                className={`min-h-11 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
-                  codeDiffView === "after"
-                    ? "bg-blue-600 text-white"
-                    : "text-slate-300 hover:text-white"
-                }`}
-              >
-                After (Patched)
-              </button>
-              <button
-                type="button"
-                aria-pressed={codeDiffView === "before"}
-                onClick={() => onChangeDiffView("before")}
-                className={`min-h-11 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
-                  codeDiffView === "before"
-                    ? "bg-blue-600 text-white"
-                    : "text-slate-300 hover:text-white"
-                }`}
-              >
-                Before (Original)
-              </button>
-            </div>
+            <DiffViewToggle
+              codeDiffView={codeDiffView}
+              onChangeDiffView={onChangeDiffView}
+            />
           ) : null}
-
-          <button
-            type="button"
+          <CopyCodeButton
+            copied={copiedTarget === "patched"}
+            ariaLabel="Copy patched code"
             onClick={() => onCopyCode(activeCode, "patched")}
-            aria-label="Copy patched code"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-100 transition-colors duration-150 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
-          >
-            {copiedTarget === "patched" ? (
-              <>
-                <Check
-                  className="h-4 w-4 text-emerald-300"
-                  aria-hidden="true"
-                />
-                Copied!
-              </>
-            ) : (
-              <>
-                <Copy className="h-4 w-4" aria-hidden="true" />
-                Copy
-              </>
-            )}
-          </button>
+          />
         </div>
       </div>
       <pre className="max-h-[420px] overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-100">
@@ -126,27 +150,11 @@ export function UnitTestsPanel({
           <span className="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200">
             {unitTests.framework} • {unitTests.filename}
           </span>
-          <button
-            type="button"
+          <CopyCodeButton
+            copied={copiedTarget === "tests"}
+            ariaLabel="Copy generated unit tests"
             onClick={() => onCopyCode(unitTests.code, "tests")}
-            aria-label="Copy generated unit tests"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-100 transition-colors duration-150 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
-          >
-            {copiedTarget === "tests" ? (
-              <>
-                <Check
-                  className="h-4 w-4 text-emerald-300"
-                  aria-hidden="true"
-                />
-                Copied!
-              </>
-            ) : (
-              <>
-                <Copy className="h-4 w-4" aria-hidden="true" />
-                Copy
-              </>
-            )}
-          </button>
+          />
         </div>
       </div>
       <pre className="max-h-[420px] overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-100">

@@ -1,8 +1,5 @@
 import { Type, type Schema } from "@google/genai";
-import type {
-  SupportedLanguage,
-  SupportedTestFramework,
-} from "@/types/audit";
+import type { SupportedLanguage, SupportedTestFramework } from "@/types/audit";
 
 /**
  * System prompt instructing Gemini to act as SentinelDev and treat

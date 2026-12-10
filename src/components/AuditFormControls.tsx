@@ -41,7 +41,10 @@ function SelectField({
 }): ReactElement {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-slate-200">
+      <label
+        htmlFor={id}
+        className="mb-1 block text-xs font-medium text-slate-200"
+      >
         {label}
       </label>
       <select

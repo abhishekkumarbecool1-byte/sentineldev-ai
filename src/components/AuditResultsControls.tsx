@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, RotateCcw } from "lucide-react";
-import type { KeyboardEvent, ReactElement, RefObject } from "react";
+import type { KeyboardEvent, ReactElement } from "react";
 import { LOADING_STEPS } from "@/lib/constants";
 import type { ResultsTabId } from "@/types/audit";
 
@@ -67,12 +67,58 @@ export function AuditLoadingSkeleton({
 export interface AuditResultsTabsProps {
   tabs: ReadonlyArray<{ id: ResultsTabId; label: string }>;
   activeTab: ResultsTabId;
-  tabRefs: RefObject<Record<ResultsTabId, HTMLButtonElement | null>>;
+  onRegisterTabRef: (
+    tabId: ResultsTabId,
+    element: HTMLButtonElement | null
+  ) => void;
   onSelectTab: (tabId: ResultsTabId) => void;
   onTabKeyDown: (
     event: KeyboardEvent<HTMLButtonElement>,
     index: number
   ) => void;
+}
+
+function ResultsTabButton({
+  tab,
+  index,
+  isSelected,
+  onRegisterTabRef,
+  onSelectTab,
+  onTabKeyDown,
+}: {
+  tab: { id: ResultsTabId; label: string };
+  index: number;
+  isSelected: boolean;
+  onRegisterTabRef: (
+    tabId: ResultsTabId,
+    element: HTMLButtonElement | null
+  ) => void;
+  onSelectTab: (tabId: ResultsTabId) => void;
+  onTabKeyDown: (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => void;
+}): ReactElement {
+  return (
+    <button
+      ref={(el) => onRegisterTabRef(tab.id, el)}
+      id={`tab-${tab.id}`}
+      type="button"
+      role="tab"
+      aria-selected={isSelected}
+      aria-controls={`panel-${tab.id}`}
+      tabIndex={isSelected ? 0 : -1}
+      onClick={() => onSelectTab(tab.id)}
+      onKeyDown={(event) => onTabKeyDown(event, index)}
+      className={`min-h-11 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
+        isSelected
+          ? "border border-blue-500/60 bg-blue-600/20 text-blue-200"
+          : "border border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-800 hover:text-white"
+      }`}
+    >
+      {tab.label}
+    </button>
+  );
 }
 
 /**
@@ -82,7 +128,7 @@ export interface AuditResultsTabsProps {
 export function AuditResultsTabs({
   tabs,
   activeTab,
-  tabRefs,
+  onRegisterTabRef,
   onSelectTab,
   onTabKeyDown,
 }: AuditResultsTabsProps): ReactElement {
@@ -92,32 +138,17 @@ export function AuditResultsTabs({
       aria-label="Audit result views"
       className="flex flex-wrap gap-2 border-b border-slate-800 pb-3"
     >
-      {tabs.map((tab, index) => {
-        const isSelected = activeTab === tab.id;
-        return (
-          <button
-            key={tab.id}
-            ref={(el) => {
-              tabRefs.current[tab.id] = el;
-            }}
-            id={`tab-${tab.id}`}
-            type="button"
-            role="tab"
-            aria-selected={isSelected}
-            aria-controls={`panel-${tab.id}`}
-            tabIndex={isSelected ? 0 : -1}
-            onClick={() => onSelectTab(tab.id)}
-            onKeyDown={(event) => onTabKeyDown(event, index)}
-            className={`min-h-11 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
-              isSelected
-                ? "border border-blue-500/60 bg-blue-600/20 text-blue-200"
-                : "border border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-800 hover:text-white"
-            }`}
-          >
-            {tab.label}
-          </button>
-        );
-      })}
+      {tabs.map((tab, index) => (
+        <ResultsTabButton
+          key={tab.id}
+          tab={tab}
+          index={index}
+          isSelected={activeTab === tab.id}
+          onRegisterTabRef={onRegisterTabRef}
+          onSelectTab={onSelectTab}
+          onTabKeyDown={onTabKeyDown}
+        />
+      ))}
     </div>
   );
 }

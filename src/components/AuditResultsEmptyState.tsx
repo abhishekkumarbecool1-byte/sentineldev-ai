@@ -25,6 +25,27 @@ const ONBOARDING_STEPS = [
   },
 ] as const;
 
+function OnboardingStepList(): ReactElement {
+  return (
+    <ol className="mt-6 w-full max-w-md space-y-2.5 text-left">
+      {ONBOARDING_STEPS.map(({ step, title, subtitle }) => (
+        <li
+          key={step}
+          className="flex items-start gap-3 rounded-lg border border-slate-800 bg-slate-900/70 p-3"
+        >
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600/20 text-xs font-semibold text-blue-300">
+            {step}
+          </span>
+          <div>
+            <p className="text-sm font-medium text-slate-100">{title}</p>
+            <p className="text-xs text-slate-300">{subtitle}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /**
  * Onboarding empty state rendered in the results panel before the first audit.
  */
@@ -43,24 +64,7 @@ export function AuditResultsEmptyState({
         Catch vulnerabilities, verify WCAG 2.1 AA accessibility, and generate
         ready-to-run unit tests.
       </p>
-
-      <ol className="mt-6 w-full max-w-md space-y-2.5 text-left">
-        {ONBOARDING_STEPS.map(({ step, title, subtitle }) => (
-          <li
-            key={step}
-            className="flex items-start gap-3 rounded-lg border border-slate-800 bg-slate-900/70 p-3"
-          >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600/20 text-xs font-semibold text-blue-300">
-              {step}
-            </span>
-            <div>
-              <p className="text-sm font-medium text-slate-100">{title}</p>
-              <p className="text-xs text-slate-300">{subtitle}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-
+      <OnboardingStepList />
       <button
         type="button"
         onClick={onTrySample}

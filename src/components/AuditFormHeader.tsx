@@ -78,10 +78,17 @@ export function AuditFormModeHeader({
   );
 }
 
-function EditorLabel({ inputMode }: { inputMode: AuditInputMode }): ReactElement {
+function EditorLabel({
+  inputMode,
+}: {
+  inputMode: AuditInputMode;
+}): ReactElement {
   if (inputMode === "code") {
     return (
-      <label htmlFor="audit-code" className="text-xs font-medium text-slate-200">
+      <label
+        htmlFor="audit-code"
+        className="text-xs font-medium text-slate-200"
+      >
         Code Snippet
       </label>
     );
