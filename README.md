@@ -8,10 +8,11 @@ AI-powered **Security, WCAG 2.1 AA Accessibility, and Unit Test Auditor** built 
 
 SentinelDev separates untrusted client input, SSRF-hardened GitHub fetching, rate limiting, and server-only Gemini inference into focused layers:
 
-1. **Client Workbench (`src/components/`, `src/lib/use-*.ts`)**:
+1. **Client Workbench (`src/components/`, `src/hooks/useAuditSession.ts`)**:
    - `Header` and `InfoFooter` provide semantic landmarks and product context.
    - `CodeInputPanel` handles Paste Code / GitHub Repo mode switching, drag-and-drop ingestion, line-numbered code input, and client-side Zod pre-validation.
    - `AuditResultsPanel` renders `aria-live="polite"` status updates, score summaries, severity filters, keyboard-accessible `role="tablist"` panels, Before/After diffs, and Markdown report export.
+   - `src/app/error.tsx` and `src/app/loading.tsx` provide App Router error recovery and accessible route loading skeletons.
 2. **API Boundary (`src/app/api/`, `src/lib/api-response.ts`, `src/lib/rate-limiter.ts`)**:
    - Unified `jsonSuccess`, `jsonError`, `createRateLimitExceededResponse`, and `parseJsonRequestBody` helpers enforce consistent HTTP responses without leaking internals.
    - Bounded fixed-window `RateLimiter` instances protect both endpoints at 20 requests/minute per client IP.
@@ -23,14 +24,19 @@ SentinelDev separates untrusted client input, SSRF-hardened GitHub fetching, rat
 ## Project Structure
 
 ```text
+.github/workflows/ci.yml               # CI checks (tsc, vitest, build)
 src/
 ├── app/
 │   ├── api/
 │   │   ├── audit/route.ts             # POST /api/audit handler
 │   │   └── github-files/route.ts      # POST /api/github-files handler
+│   ├── error.tsx                      # Client error boundary with retry action
 │   ├── globals.css                    # Dark slate theme & reduced-motion styles
 │   ├── layout.tsx                     # Root HTML document & metadata
+│   ├── loading.tsx                    # Accessible App Router loading skeleton
 │   └── page.tsx                       # Skip link & semantic landing page
+├── hooks/
+│   └── useAuditSession.ts             # Audit session state, API, & export hook
 ├── components/
 │   ├── AuditCodePreview.tsx           # Patched Code & Unit Tests panels
 │   ├── AuditFormControls.tsx          # Language/framework selectors & submit bar
@@ -58,11 +64,11 @@ src/
 │   ├── audit-payload.ts               # Client request payload builders
 │   ├── constants.ts                   # Centralized limits, timeouts, & styles
 │   ├── gemini-errors.ts               # GeminiAuditError & output validation
-│   ├── gemini-prompt.ts               # System instruction & OpenAPI schema
 │   ├── gemini.ts                      # Server-only @google/genai client
 │   ├── github-api.ts                  # Safe GitHub raw & tree fetchers
 │   ├── github-cache.ts                # Bounded 60s TTL/LRU repo tree cache
 │   ├── github-response.ts             # GitHub API status & tree JSON parsers
+│   ├── prompts.ts                     # System instruction & OpenAPI schema
 │   ├── rate-limit.ts                  # Per-route rate limiter instances
 │   ├── rate-limiter.ts                # Reusable bounded RateLimiter class
 │   ├── report.ts                      # Markdown formatter & file downloader
@@ -72,7 +78,7 @@ src/
 │   ├── use-audit-runner.ts            # Audit submission & retry hook
 │   ├── use-code-drop.ts               # Drag-and-drop file ingestion hook
 │   ├── use-repo-file-state.ts         # GitHub repo lookup state hook
-│   ├── use-sentinel-workbench.ts      # Top-level workbench state hook
+│   ├── use-sentinel-workbench.ts      # Re-export of useAuditSession hook
 │   └── validators.ts                  # Pure URL, bounds, & payload helpers
 └── types/
     └── audit.ts                       # Shared TypeScript interfaces & unions

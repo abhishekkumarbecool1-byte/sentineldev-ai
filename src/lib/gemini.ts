@@ -13,7 +13,7 @@ import {
   AUDIT_RESPONSE_JSON_SCHEMA,
   SENTINELDEV_SYSTEM_INSTRUCTION,
   buildAuditPrompt,
-} from "@/lib/gemini-prompt";
+} from "@/lib/prompts";
 import type {
   AnalyzeCodeOptions,
   AuditResponse,

@@ -10,7 +10,6 @@ import {
 import { AuditResultsEmptyState } from "@/components/AuditResultsEmptyState";
 import { AuditScoreSummary } from "@/components/AuditScoreSummary";
 import { AuditTabContent } from "@/components/AuditTabContent";
-import { triggerMarkdownDownload } from "@/lib/report";
 import { useAuditResultsState } from "@/lib/use-audit-results-state";
 import type { AuditResponse, ResultsTabId } from "@/types/audit";
 
@@ -21,6 +20,7 @@ export interface AuditResultsPanelProps {
   error: string | null;
   onTrySample: () => void;
   onRetry: () => void;
+  onExportReport: (result: AuditResponse) => void;
 }
 
 function getNextTabIndex(
@@ -46,6 +46,7 @@ export const AuditResultsPanel = memo(function AuditResultsPanel({
   error,
   onTrySample,
   onRetry,
+  onExportReport,
 }: AuditResultsPanelProps) {
   const state = useAuditResultsState(result, isLoading);
   const tabRefs = useRef<Record<ResultsTabId, HTMLButtonElement | null>>({
@@ -63,8 +64,8 @@ export const AuditResultsPanel = memo(function AuditResultsPanel({
   );
 
   const handleDownloadReport = useCallback((): void => {
-    if (result) triggerMarkdownDownload(result);
-  }, [result]);
+    if (result) onExportReport(result);
+  }, [onExportReport, result]);
 
   const handleTabKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number): void => {

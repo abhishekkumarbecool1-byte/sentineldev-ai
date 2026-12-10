@@ -3,7 +3,7 @@
 import type { ReactElement } from "react";
 import { AuditResultsPanel } from "@/components/AuditResultsPanel";
 import { CodeInputPanel } from "@/components/CodeInputPanel";
-import { useSentinelWorkbench } from "@/lib/use-sentinel-workbench";
+import { useAuditSession } from "@/hooks/useAuditSession";
 
 /**
  * Interactive SentinelDev workbench layout wiring the source input panel
@@ -41,7 +41,8 @@ export function SentinelWorkbench(): ReactElement {
     handleClear,
     handleSubmit,
     handleRetry,
-  } = useSentinelWorkbench();
+    handleExportReport,
+  } = useAuditSession();
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
@@ -82,6 +83,7 @@ export function SentinelWorkbench(): ReactElement {
           error={apiError}
           onTrySample={handleTrySampleFromEmptyState}
           onRetry={handleRetry}
+          onExportReport={handleExportReport}
         />
       </div>
     </div>
