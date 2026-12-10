@@ -7,6 +7,9 @@ export const metadata: Metadata = {
     "Audit code for OWASP security risks, WCAG 2.1 AA accessibility gaps, and auto-generated unit tests powered by Gemini.",
 };
 
+/**
+ * Root Next.js App Router layout setting the dark theme shell and metadata.
+ */
 export default function RootLayout({
   children,
 }: Readonly<{

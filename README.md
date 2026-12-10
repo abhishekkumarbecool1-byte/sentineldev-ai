@@ -34,6 +34,7 @@ src/
 │   ├── globals.css                    # Dark slate theme & reduced-motion styles
 │   ├── layout.tsx                     # Root HTML document & metadata
 │   ├── loading.tsx                    # Accessible App Router loading skeleton
+│   ├── not-found.tsx                  # Accessible 404 Not Found page
 │   └── page.tsx                       # Skip link & semantic landing page
 ├── hooks/
 │   └── useAuditSession.ts             # Audit session state, API, & export hook
@@ -92,7 +93,7 @@ tests/
 └── ui.test.tsx                        # Interactive workbench UI tests
 ```
 
-## Environment Setup
+## Setup
 
 1. Install dependencies:
 
@@ -100,22 +101,24 @@ tests/
    npm install
    ```
 
-2. Copy `.env.example` to `.env.local` and set your Gemini API key:
-
-   ```bash
-   cp .env.example .env.local
-   ```
-
-   | Variable         | Required | Default                 | Description                                             |
-   | ---------------- | -------- | ----------------------- | ------------------------------------------------------- |
-   | `GEMINI_API_KEY` | Yes      | —                       | Server-side Google Gemini API key (`src/lib/gemini.ts`) |
-   | `GEMINI_MODEL`   | No       | `gemini-3.5-flash-lite` | Optional Gemini model ID override                       |
-
-3. Start the development server:
+2. Start the development server:
 
    ```bash
    npm run dev
    ```
+
+## Environment Variables
+
+Copy `.env.example` to `.env.local` and set your Gemini API key:
+
+```bash
+cp .env.example .env.local
+```
+
+| Variable         | Required | Default                 | Description                                             |
+| ---------------- | -------- | ----------------------- | ------------------------------------------------------- |
+| `GEMINI_API_KEY` | Yes      | —                       | Server-side Google Gemini API key (`src/lib/gemini.ts`) |
+| `GEMINI_MODEL`   | No       | `gemini-3.5-flash-lite` | Optional Gemini model ID override                       |
 
 ## API Endpoints
 
@@ -145,7 +148,7 @@ Resolves a public `https://github.com/{owner}/{repo}` repository's default branc
   - `404 Not Found`: Repository or branch not found / private
   - `502` / `504`: GitHub API error or 5-second timeout
 
-## Running Tests
+## Testing
 
 Run the offline Vitest + React Testing Library suite (`@google/genai` and `fetch` are mocked):
 
